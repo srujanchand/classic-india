@@ -74,13 +74,13 @@ export function createMatrix(app) {
     if (p.ring) m.paths.push({ rings: p.ring, color: p.color, w: 2.5 });
     if (p.city) m.dots.push({ lo: p.city[0], la: p.city[1], color: p.color, r: 5 });
     for (const t of p.towns || []) {
-      m.dots.push({ lo: t[1], la: t[2], color: '#25211c', r: 3 });
-      m.text.push([t[1], t[2], t[0], '#25211c']);
+      m.dots.push({ lo: t[1], la: t[2], color: '#2a1a21', r: 3 });
+      m.text.push([t[1], t[2], t[0], '#2a1a21']);
     }
     cv._T = T;
     // small maps stay plain: shading, state lines and the few towns named here
     const Ly = I.layers,
-      off = ['contours', 'rivers', 'roads', 'rail', 'urban', 'airports', 'lakes', 'flow', 'peaks', 'points'],
+      off = ['contours', 'rivers', 'roads', 'rail', 'urban', 'airports', 'lakes', 'peaks', 'points'],
       keep = off.map(k => Ly[k]);
     off.forEach(k => (Ly[k] = false));
     try {
@@ -190,12 +190,12 @@ export function createMatrix(app) {
       date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     document.body.insertAdjacentHTML(
       'beforeend',
-      `<div class="studio mxpage" id="mxPage" role="dialog" aria-modal="true" aria-label="India matrix">
+      `<div class="studio mxpage" id="mxPage" role="dialog" aria-modal="true" aria-label="India in small maps">
         <div class="stin">
           <header class="sttop"><button class="pill" id="mxBack"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Back<span class="stlong"> to the map</span></button><span class="stsp"></span>
             <div class="seg" role="group" aria-label="Set">${Object.entries(SETS).map(([k, s]) => `<button data-set="${k}" aria-pressed="${k === set}">${s.n}</button>`).join('')}</div>
-            <button class="pill dark" id="mxSave"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Save<span class="stlong"> as image</span></button></header>
-          <div class="mxhead"><p class="mxkick">India matrix · ${esc(SETS[set].n)}</p><h1>${esc(F.title)}</h1><p class="mxsub">${esc(F.sub)}</p></div>
+            <button class="pill dark" id="mxSave"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Save<span class="stlong"> as a picture</span></button></header>
+          <div class="mxhead"><p class="mxkick">India in small maps · ${esc(SETS[set].n)}</p><h1>${esc(F.title)}</h1><p class="mxsub">${esc(F.sub)}</p></div>
           <div class="mxgrid mx${SETS[set].keys.length}">${SETS[set].keys
             .map(k => {
               const v = nat(C, k);
@@ -235,7 +235,7 @@ export function createMatrix(app) {
     M.ro.observe($('mxPage').querySelector('.mxgrid'));
     document.body.classList.add('studio-open');
     app.share.set({ matrix: set });
-    $('mxBack').focus();
+    $('mxBack').focus({ focusVisible: false });
   }
   function close(silent) {
     if (!M) return;
@@ -260,12 +260,12 @@ export function createMatrix(app) {
     const g = c.getContext('2d'),
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, Wd, Hc);
-    g.fillStyle = '#bf4a26';
+    g.fillStyle = '#c2185b';
     g.font = `600 20px ${sans}`;
-    g.fillText(('India matrix · ' + SETS[M.set].n).toUpperCase(), 48, 62);
-    g.fillStyle = '#25211c';
+    g.fillText(('India in small maps · ' + SETS[M.set].n).toUpperCase(), 48, 62);
+    g.fillStyle = '#2a1a21';
     g.font = `600 46px ${serif}`;
     wrap(g, F.title, 48, 118, Wd - 96, 54);
     g.font = `22px ${sans}`;
@@ -280,7 +280,7 @@ export function createMatrix(app) {
       document.body.append(off);
       paintPanel(off, p);
       g.font = `600 24px ${sans}`;
-      g.fillStyle = '#25211c';
+      g.fillStyle = '#2a1a21';
       g.fillText(SHORT[k], x, y + 26);
       const v = nat(M.C, k);
       if (Number.isFinite(v)) {

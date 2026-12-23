@@ -112,7 +112,7 @@ export function createSearch(app) {
         return;
       }
     }
-    I.setMarks({ pts: [[x.lo, x.la]], text: [[x.lo, x.la, x.n, '#bf4a26']] });
+    I.setMarks({ pts: [[x.lo, x.la]], text: [[x.lo, x.la, x.n, '#c2185b']] });
     I.zoomTo(x.lo, x.la, Math.max(I.k(), 70), 600);
     I.announce(`${x.n}, ${x.sub}.`);
   }

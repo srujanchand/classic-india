@@ -1,7 +1,7 @@
 // Prisms: a 3D region map in vector. Each state (or district) rises as a block whose height and colour come from one number.
 // Drawn on a 2D canvas with a painter's sort (far to near), so it stays vector and exports as SVG.
 // Drag to turn and tilt, wheel or pinch to zoom, hover for the value, tap a state to open its card.
-import { fmt, esc } from '../core/stats.js';
+import { fmt, esc, people } from '../core/stats.js';
 import { RAMPS, rampFor } from '../core/palette.js';
 
 export function createPrisms(app) {
@@ -59,7 +59,7 @@ export function createPrisms(app) {
       'People (2011)',
       [0, 1],
       r => r?.pop,
-      v => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 ? 1 : 0) + ' m' : fmt(Math.round(v / 1000) * 1000)),
+      people,
       STOPS,
     ],
     density: ['People per km² (2011)', [0, 1], null, v => fmt(Math.round(v)), STOPS],
@@ -87,7 +87,7 @@ export function createPrisms(app) {
       if (metric === 'density')
         v = r && (level ? dArea.get(id) : ss.get(id).area) ? r.pop / (level ? dArea.get(id) : ss.get(id).area) : NaN;
       else if (metric === 'area') v = ss.get(id).area;
-      else if (metric === 'height') v = ss.get(id).mean;
+      else if (metric === 'height') v = ss.get(id).mean || 0;
       else if (metric === 'peak') v = ss.get(id).max;
       else if (metric === 'abroad') v = Hp().abroadKm(D.names[id - 1]);
       else if (metric === 'coast') v = I.facts(0, id)?.coast || 0;
@@ -258,7 +258,7 @@ export function createPrisms(app) {
     hits = hit;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, Wd, Hd);
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, Wd, Hd);
     g.lineJoin = 'round';
     for (const [rings, fill, stroke] of out) {
@@ -309,7 +309,7 @@ export function createPrisms(app) {
       g.fillStyle = '#6a635a';
       g.font = '600 10.5px Inter,system-ui,sans-serif';
       g.fillText(t1, x, y - 27);
-      g.fillStyle = '#25211c';
+      g.fillStyle = '#2a1a21';
       g.font = '700 13px Inter,system-ui,sans-serif';
       g.fillText(t2, x, y - 13);
     }
@@ -408,7 +408,7 @@ export function createPrisms(app) {
     legend();
   }
   const TOUR = [
-    ['pop', -18, 52, 'Where people live: Uttar Pradesh towers over every other state, with about 200 million people in 2011.'],
+    ['pop', -18, 52, 'Where people live: Uttar Pradesh towers over every other state, with about 20 crore people in 2011.'],
     [
       'density',
       -40,
@@ -595,7 +595,7 @@ export function createPrisms(app) {
         )
         .join('');
     const m = M[metric],
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><rect width="${Wd}" height="${Hd}" fill="#faf7f2"/>${body}<text x="24" y="${Hd - 40}" font-family="EB Garamond,Georgia,serif" font-size="26" font-weight="600" fill="#25211c">${esc(m[0])}</text><text x="24" y="${Hd - 18}" font-family="Inter,sans-serif" font-size="11" fill="#6a635a">Classic India · ${level ? 'districts' : 'states'} · height and colour show the same number</text></svg>`;
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><rect width="${Wd}" height="${Hd}" fill="#fdf8f7"/>${body}<text x="24" y="${Hd - 40}" font-family="EB Garamond,Georgia,serif" font-size="26" font-weight="600" fill="#2a1a21">${esc(m[0])}</text><text x="24" y="${Hd - 18}" font-family="Inter,sans-serif" font-size="11" fill="#6a635a">Classic India · ${level ? 'districts' : 'states'} · height and colour show the same number</text></svg>`;
     I.save(new Blob([svg], { type: 'image/svg+xml' }), `india-prisms-${metric}.svg`);
   }
 

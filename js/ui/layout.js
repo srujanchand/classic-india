@@ -1,4 +1,4 @@
-// The frame around the map: Map · Learn · Compare · Tools, the layers and "more" pop-ups, About, the phone search toggle,
+// The frame around the map: Explore · Learn · Compare, the layers and "more" pop-ups, About, the phone search toggle,
 // and on phones a bottom sheet that can be dragged between three heights.
 export function createLayout(app) {
   const $ = id => document.getElementById(id),
@@ -11,8 +11,6 @@ export function createLayout(app) {
   const sw = $('modeSw');
   app.onMode = m => {
     for (const b of sw.children) b.setAttribute('aria-pressed', b.dataset.m === m);
-    // Explore's one shortcut: the Union Territories and islands page
-    $('utChip').hidden = m !== 'explore';
     $('aboutBtn').setAttribute('aria-pressed', m === 'about');
   };
   app.setMode = m => {
@@ -32,8 +30,6 @@ export function createLayout(app) {
     V.isOpen() && $('aboutBtn').getAttribute('aria-pressed') === 'true' ? app.setMode('explore') : V.openTab('about'),
   );
 
-  $('utChip').hidden = false;
-  $('utChip').onclick = () => app.uts?.open('ut');
   // ---- pop-ups: layers and the phone "more" menu
   const pops = [
     ['layersBtn', 'layersPanel'],
@@ -53,10 +49,6 @@ export function createLayout(app) {
         open = el.hidden;
       closePops(p);
       if (p === 'menuPop') {
-        const g = el.querySelector('[data-act=geo]'),
-          st = I.selected?.();
-        g.hidden = !(st?.id && $('iGeo'));
-        if (!g.hidden) g.textContent = `Download ${I.feat[st.lay]?.get(st.id)?.properties?.n || 'this'} outline (GeoJSON)`;
         el.querySelector('[data-act=keys]').hidden = matchMedia('(hover: none)').matches;
       }
       el.hidden = !open;
@@ -78,20 +70,22 @@ export function createLayout(app) {
     const a = b.dataset.act;
     if (a === 'saveview') app.mapplus?.saveView();
     else if (a === 'about') V.openTab('about');
+    else if (a === 'poster') $('iPoster').click();
+    else if (a === 'measure') V.openTool('trip');
     else if (a === 'reset') {
       app.alt?.show('map');
       app.inspect.deselect?.();
       app.inspect.setMarks(null);
-      app.inspect.terrain.set('soft');
+      app.mapplus?.set(null);
+      app.styles?.reset();
       app.inspect.home();
       app.share?.set(null);
     } else if (a === 'link') {
       const st = app.inspect.selected?.();
       app.share?.copy(app.mapplus ? app.mapplus.linkState(st?.id ? (st.lay ? { dist: st.id } : { state: st.id }) : null) : st?.id ? (st.lay ? { dist: st.id } : { state: st.id }) : null, b);
-    } else if (a === 'keys') keysDialog(); else if (a === 'geo') $('iGeo')?.click();
+    } else if (a === 'keys') keysDialog();
   });
-  $('lpMore')?.addEventListener('click', e => { e.stopPropagation(); const p = $('layersPanel'), on = !p.classList.contains('more'); p.classList.toggle('more', on); e.currentTarget.setAttribute('aria-expanded', on); e.currentTarget.textContent = on ? 'Fewer options' : 'More for map nerds'; });
-  // phone tab bar: Map, Learn, Compare, Tools, More (the same order as the desktop switch)
+  // phone tab bar: Explore, Learn, Compare, More (the same order as the desktop switch)
   const tb = $('tabBar'),
     syncTabs = m => tb?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m ? b.dataset.m === m : false));
   // the More tab shows as active only while its menu is open
@@ -105,7 +99,7 @@ export function createLayout(app) {
     const b = e.target.closest('button');
     if (!b) return;
     e.stopPropagation();
-    // phones show one sheet at a time: Learn and Tools take the place card's spot
+    // phones show one sheet at a time: Learn and Compare take the place card's spot
     if ((b.dataset.m && b.dataset.m !== 'explore') || b.dataset.tb === 'compare') {
       const rp = $('rp');
       if (rp && !rp.hidden) {
@@ -175,7 +169,7 @@ export function createLayout(app) {
   addEventListener(
     'keydown',
     e => {
-      if (e.key === 'Escape' && [...document.querySelectorAll('.pop')].some(p => !p.hidden)) {
+      if (e.key === 'Escape' && [...document.querySelectorAll('.pop:not(#exMenu)')].some(p => !p.hidden)) {
         closePops();
         e.stopImmediatePropagation();
       }
@@ -200,7 +194,7 @@ export function createLayout(app) {
   );
 
   // ---- which panels are open: the legend moves out of their way, and on phones only one sheet shows at a time
-  let sheetWas = false;
+  let sheetWas = null;
   app.layoutChanged = () => {
     const lp = $('lp'),
       rp = $('rp'),
@@ -208,13 +202,36 @@ export function createLayout(app) {
     root.classList.toggle('lp-open', !lp.hidden);
     root.classList.toggle('rp-open', !rp.hidden);
     lp.classList.toggle('behind', phone() && both);
-    // phones: when a sheet comes up over the whole-country view, India moves into the space above it
+    // when a panel or sheet comes up over the whole-country view, India moves into the space that is left
     const open = !lp.hidden || !rp.hidden;
-    if (phone() && open !== sheetWas) {
-      sheetWas = open;
+    const sig = phone() ? open : `${!lp.hidden}${!rp.hidden}`;
+    if (sig !== sheetWas) {
+      sheetWas = sig;
       if (I.atHome?.()) setTimeout(() => I.atHome() && I.home(420), 60);
     }
   };
+
+  // ---- a panel that is scrolled keeps its name at the top, so the close button never sits on the content
+  for (const id of ['lp', 'rp']) {
+    const el = $(id),
+      top = document.createElement('div');
+    top.className = 'ptop';
+    top.setAttribute('aria-hidden', 'true');
+    el.appendChild(top);
+    el.addEventListener(
+      'scroll',
+      e => {
+        const h = el.querySelector('.phead h3, h2.ph'),
+          on = e.target.scrollTop > 48 && !!h && !el.querySelector('.ftabs');
+        if (on) top.textContent = h.textContent;
+        el.classList.toggle('scrolled', on);
+      },
+      { capture: true, passive: true },
+    );
+    new MutationObserver(() => {
+      if (!(el.querySelector('.pbody')?.scrollTop > 48 || el.scrollTop > 48)) el.classList.remove('scrolled');
+    }).observe(el.querySelector('.pbody'), { childList: true });
+  }
 
   // ---- phone sheets: drag the grip between a peek, half the screen and nearly full
   for (const id of ['lp', 'rp']) {
@@ -253,32 +270,5 @@ export function createLayout(app) {
       el.style.height = (k < 0 ? s[0] : s[k]) + 'px';
     });
   }
-  // ---- terrain style and light direction
-  const T = I.terrain,
-    compass = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8];
-  $('terSw').addEventListener('click', e => {
-    const b = e.target.closest('button[data-ts]');
-    if (!b) return;
-    for (const x of $('terSw').children) x.setAttribute('aria-pressed', x === b);
-    const h = $('hint');
-    h.textContent = 'Drawing the terrain…';
-    h.hidden = false;
-    I.announce?.('Drawing the terrain');
-    setTimeout(() => {
-      T.set(b.dataset.ts);
-      h.hidden = true;
-    }, 30);
-  });
-  let azT = 0;
-  $('azR').addEventListener('input', e => {
-    const v = +e.target.value;
-    $('azV').textContent = compass(v);
-    cancelAnimationFrame(azT);
-    azT = requestAnimationFrame(() => T.drag(v));
-  });
-  $('azR').addEventListener('change', e => {
-    T.state.drag = null;
-    T.set(null, +e.target.value);
-  });
   app.layoutChanged();
 }

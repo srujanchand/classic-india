@@ -1,6 +1,6 @@
 // Islands and Union Territories: a full page of small maps, one per Union Territory or island,
 // side by side in a grid. Each is drawn on its own canvas, either fitted to its card or all at one scale.
-import { fmt, esc } from '../core/stats.js';
+import { fmt, esc, people } from '../core/stats.js';
 import { MAP } from '../core/palette.js';
 
 export function createUTs(app) {
@@ -52,7 +52,7 @@ export function createUTs(app) {
         area,
         rows: [
           ['Land', `${fmt(Math.round(area / (area < 2000 ? 10 : 100)) * (area < 2000 ? 10 : 100))} km²`],
-          cen ? ['People, 2011', cen.pop >= 1e6 ? (cen.pop / 1e6).toFixed(cen.pop < 1e7 ? 2 : 1) + ' million' : fmt(Math.round(cen.pop / 1000) * 1000)] : null,
+          cen ? ['People, 2011', people(cen.pop)] : null,
           cap ? ['Capital', cap[0]] : null,
           ec ? ['Income per person', app.econ.rs(ec.pc)] : null,
           piecesText(f) ? ['Made of', piecesText(f)] : null,
@@ -144,10 +144,10 @@ export function createUTs(app) {
     }
     g.beginPath();
     path(it.f);
-    g.fillStyle = '#bf4a26';
+    g.fillStyle = '#c2185b';
     g.fill();
     g.lineWidth = 1;
-    g.strokeStyle = '#7a2a17';
+    g.strokeStyle = '#8e0f42';
     g.stroke();
     // too small to see at this scale: ring it
     const [[x0, y0], [x1, y1]] = path.bounds(it.f);
@@ -155,7 +155,7 @@ export function createUTs(app) {
       g.beginPath();
       g.arc((x0 + x1) / 2, (y0 + y1) / 2, 9, 0, Math.PI * 2);
       g.lineWidth = 1.6;
-      g.strokeStyle = '#7a2a17';
+      g.strokeStyle = '#8e0f42';
       g.stroke();
     }
     if (it.cap) {
@@ -166,7 +166,7 @@ export function createUTs(app) {
         g.fillStyle = '#fff';
         g.fill();
         g.lineWidth = 1.5;
-        g.strokeStyle = '#25211c';
+        g.strokeStyle = '#2a1a21';
         g.stroke();
       }
     }
@@ -194,7 +194,7 @@ export function createUTs(app) {
     const lc = lp(c);
     g.beginPath();
     g.arc(lc[0], lc[1], 3.2, 0, Math.PI * 2);
-    g.fillStyle = '#bf4a26';
+    g.fillStyle = '#c2185b';
     g.fill();
     g.lineWidth = 1.2;
     g.strokeStyle = '#fff';
@@ -203,7 +203,7 @@ export function createUTs(app) {
     const ppk = pr.scale() / R,
       km = niceKm(Math.max(0.1, (W * 0.28) / ppk)),
       L = km * ppk;
-    g.fillStyle = '#25211c';
+    g.fillStyle = '#2a1a21';
     g.fillRect(12, H - 14, L, 2.5);
     g.font = '600 11px Inter, system-ui, sans-serif';
     g.fillText(`${km >= 1 ? fmt(km) : km} km`, 16 + L, H - 10);
@@ -240,8 +240,8 @@ export function createUTs(app) {
       'beforeend',
       `<div class="studio utpage" id="utPage" role="dialog" aria-modal="true" aria-label="Islands and Union Territories"><div class="stin">
         <header class="sttop"><button class="pill" id="utBack"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Back<span class="stlong"> to the map</span></button><span class="stsp"></span>
-          <nav class="utjump" aria-label="Sections"><a href="#utSecUT">Union Territories</a><a href="#utSecIsl">Islands</a></nav></header>
-        <div class="mxhead"><p class="mxkick">Islands and Union Territories</p><h1>Union Territories and islands, side by side</h1><p class="mxsub">${U.length} Union Territories and the ${isl.length} largest islands. Each map is fitted to its card, with a scale bar and a small India showing where it is; the bar under each name compares sizes.</p></div>
+          <nav class="utjump" aria-label="Sections"><button class="textbtn" data-to="utSecUT">Union Territories</button><button class="textbtn" data-to="utSecIsl">Islands</button></nav></header>
+        <div class="mxhead"><h1>Union Territories and islands, side by side</h1><p class="mxsub">${U.length} Union Territories and the ${isl.length} largest islands. Each map is fitted to its card, with a scale bar and a small India showing where it is; the bar under each name compares sizes.</p></div>
         <section class="utsec" id="utSecUT"><div class="utsech"><h2>Union Territories</h2><p>${esc(big.name)} is ${fmt(Math.round(big.area / small.area))} times the size of ${esc(small.name)}. Bars compare each with ${esc(big.name)}.</p></div>
           <div class="utgrid">${U.map(it => card(it, big.area, big.name)).join('')}</div></section>
         <section class="utsec" id="utSecIsl"><div class="utsech"><h2>Islands</h2><p>The ${isl.length} largest named islands on this map. ${esc(ib.name)} is the biggest at ${fmt(Math.round(ib.area))} km². Bars compare each with ${esc(ib.name)}.</p></div>
@@ -252,11 +252,11 @@ export function createUTs(app) {
     page = $('utPage');
     $('utBack').onclick = () => close();
     page.addEventListener('keydown', e => e.key === 'Escape' && close());
-    page.querySelectorAll('.utjump a').forEach(
+    page.querySelectorAll('.utjump button').forEach(
       a =>
         (a.onclick = e => {
           e.preventDefault();
-          $(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+          $(a.dataset.to)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
         }),
     );
     const all = [...U, ...isl],
@@ -284,12 +284,12 @@ export function createUTs(app) {
           } else {
             const [[a, b], [cc, d]] = d3.geoBounds(it.f);
             I.fitBounds(a, b, cc, d, 0.35);
-            I.setMarks({ title: it.name, paths: [{ rings: polysOf(it.f.geometry).map(p => p[0]), color: '#bf4a26', w: 2.5 }], legend: [['#bf4a26', it.name]] });
+            I.setMarks({ title: it.name, paths: [{ rings: polysOf(it.f.geometry).map(p => p[0]), color: '#c2185b', w: 2.5 }], legend: [['#c2185b', it.name]] });
           }
         }),
     );
     if (which === 'islands') requestAnimationFrame(() => $('utSecIsl')?.scrollIntoView({ block: 'start' }));
-    $('utBack').focus();
+    $('utBack').focus({ focusVisible: false });
     app.share?.set({ uts: which === 'islands' ? 'islands' : 'ut' });
   }
   function close(quiet) {

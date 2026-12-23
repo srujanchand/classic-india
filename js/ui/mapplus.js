@@ -42,19 +42,19 @@ export function createMapPlus(app) {
     ['eind', 'Economy, by state', 'Share from industry', 'e'],
     ['esvc', 'Economy, by state', 'Share from services', 'e'],
   ];
+  // what people can pick, by topic. The other measures still open from older links.
+  const MENU = [
+    ['Money', [['epc', 'Income per person'], ['egr', 'Growth per person'], ['eagri', 'Share from farming'], ['eind', 'Share from industry'], ['esvc', 'Share from services']]],
+    ['People', [['dens', 'Crowding'], ['lit', 'Reading'], ['sex', 'Women per 1,000 men']]],
+    ['Homes', [['elec', 'Electric light'], ['toilet', 'Toilet at home'], ['lpg', 'Cooking gas'], ['tap', 'Tap water'], ['phone', 'Phone']]],
+    ['Travel', [['air', 'Nearest airport'], ['port', 'Nearest sea port'], ['reach', 'People within 100 km']]],
+  ];
   const byKey = Object.fromEntries(MEAS.map(m => [m[0], m]));
   let cur = null;
 
-  // ---------- the select in the layers panel, and the same one on the card
+  // ---------- the menu on the card (the Map style panel shows the same list)
   const optionsHTML = sel =>
-    `<option value="">No shading</option>${[...new Set(MEAS.map(m => m[1]))]
-      .map(g => `<optgroup label="${esc(g)}">${MEAS.filter(m => m[1] === g).map(m => `<option value="${m[0]}"${m[0] === sel ? ' selected' : ''}>${esc(m[2])}</option>`).join('')}</optgroup>`)
-      .join('')}`;
-  const sel0 = $('shadeSel');
-  if (sel0) {
-    sel0.innerHTML = optionsHTML('');
-    sel0.onchange = () => set(sel0.value || null);
-  }
+    `${MENU.some(m => m[1].some(q => q[0] === sel)) ? '' : `<option value="${sel}" selected>${esc(byKey[sel][2])}</option>`}${MENU.map(([g, l]) => `<optgroup label="${g}">${l.map(([k, n]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}`;
   stage.insertAdjacentHTML(
     'beforeend',
     `<section class="shadecard" id="shadeCard" hidden aria-label="Map shading" aria-live="polite"></section>
@@ -98,7 +98,7 @@ export function createMapPlus(app) {
       if (Number.isFinite(v)) out.set(+q.k.slice(2), v);
     }
     const [label, f] = lensLabel[k];
-    return { out, f, label, india: L.india[k], src: k === 'urban' ? 'Natural Earth urban areas' : k === 'flat' ? 'the map’s elevation grid' : k === 'reach' ? 'Census of India 2011, spread over each district’s land' : 'Natural Earth 10m' };
+    return { out, f, label, india: L.india[k], src: k === 'urban' ? 'Natural Earth urban areas' : k === 'flat' ? 'the map’s elevation grid' : k === 'reach' ? 'Census of India 2011, spread over each district’s land' : k === 'air' ? 'OurAirports, airports in India with scheduled flights' : 'Natural Earth' };
   }
   function finding(r, k) {
     const C = app.compare.parts(),
@@ -121,7 +121,7 @@ export function createMapPlus(app) {
     }
     const card0 = $('shadeCard');
     card0.hidden = false;
-    card0.innerHTML = `<p class="shbusy" role="status"><span class="spin" aria-hidden="true"></span>Shading ${byKey[k][3] === 'e' ? 'states' : 'districts'} by ${esc(byKey[k][2].toLowerCase())}…</p>`;
+    card0.innerHTML = `<p class="shbusy" role="status"><span class="spin" aria-hidden="true"></span>Colouring ${byKey[k][3] === 'e' ? 'states' : 'districts'} by ${esc(byKey[k][2].toLowerCase())}…</p>`;
     document.body.classList.add('shaded');
     const r = await valuesFor(k),
       scale = niceScale([...r.out.values()], rampFor(k));
@@ -132,7 +132,7 @@ export function createMapPlus(app) {
     if (!quiet) app.share.set({ shade: k, ...atParam() });
   }
   const sync = () => {
-    if (sel0) sel0.value = cur?.k || '';
+    app.onShade?.(cur?.k || null);
   };
   function card() {
     const el = $('shadeCard');
@@ -143,11 +143,11 @@ export function createMapPlus(app) {
       return;
     }
     el.hidden = false;
-    el.innerHTML = `<div class="shtop"><label class="sr" for="shadeSel2">Shade the map by</label><select id="shadeSel2">${optionsHTML(cur.k)}</select><button class="ib" id="shSave" aria-label="Save as image" title="Save as image"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ib" id="shX" aria-label="Clear shading" title="Clear shading">×</button></div>
+    el.innerHTML = `<div class="shtop"><label class="sr" for="shadeSel2">Colour the map by</label><select id="shadeSel2">${optionsHTML(cur.k)}</select><button class="ib" id="shSave" aria-label="Save as image" title="Save as image"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ib" id="shX" aria-label="Clear the colours" title="Clear the colours">×</button></div>
       <h2>${esc(cur.label)}, by ${cur.lay === 0 ? 'state' : 'district'}</h2><p class="shfind">${esc(cur.find)}</p>
       <div class="shleg">${legendItems(cur.scale, cur.f)
         .map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`)
-        .join('')}</div><p class="shsrc">Source: ${esc(cur.src)}.${cur.lay === 0 ? '' : ' 2011 district boundaries.'}</p>`;
+        .join('')}${cur.out.size < (I.feat[cur.lay ?? 1]?.size || 0) ? '<span><i class="none"></i>No figures</span>' : ''}</div><p class="shsrc">Source: ${esc(cur.src)}.${cur.lay === 0 ? '' : ' 2011 district boundaries.'}</p>`;
     $('shadeSel2').onchange = e => set(e.target.value || null);
     $('shX').onclick = () => set(null);
     $('shSave').onclick = () => saveView();
@@ -242,15 +242,15 @@ export function createMapPlus(app) {
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
     g.scale(s, s);
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, W, H + head + foot);
     const selN = I.selected?.()?.id ? I.feat[I.selected().lay]?.get(I.selected().id)?.properties.n : '';
     const title = cur ? `${cur.label}, by ${cur.lay === 0 ? 'state' : 'district'}` : selN || 'India',
-      sub = cur ? cur.find : `${[...document.querySelectorAll('#ikey span')].map(x => x.textContent.trim()).filter(Boolean).slice(0, 9).join(' · ')}`;
-    g.fillStyle = '#bf4a26';
+      sub = cur ? cur.find : 'States, rivers and relief';
+    g.fillStyle = '#c2185b';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA', 24, 32);
-    g.fillStyle = '#25211c';
+    g.fillStyle = '#2a1a21';
     g.font = `600 ${W < 600 ? 24 : 32}px ${serif}`;
     g.fillText(title, 24, 72, W - 130);
     g.font = `15px ${sans}`;
@@ -284,7 +284,7 @@ export function createMapPlus(app) {
           w = Math.max(4, p1[0] - p0[0]),
           h = Math.max(4, p1[1] - p0[1]);
         g.lineWidth = 1.6;
-        g.strokeStyle = '#bf4a26';
+        g.strokeStyle = '#c2185b';
         g.strokeRect(p0[0], p0[1], w, h);
       }
     }
@@ -295,7 +295,7 @@ export function createMapPlus(app) {
       by = head + H - 22;
     g.fillStyle = 'rgba(255,255,255,.9)';
     g.fillRect(16, by - 22, bw + 80, 32);
-    g.fillStyle = '#25211c';
+    g.fillStyle = '#2a1a21';
     g.fillRect(24, by - 4, bw, 4);
     g.font = `600 12px ${sans}`;
     g.fillText(`${fmt(nk)} km`, 30 + bw, by + 1);
@@ -324,13 +324,13 @@ export function createMapPlus(app) {
     }
     g.fillStyle = '#6a635a';
     g.font = `12.5px ${sans}`;
-    g.fillText(`Sources: ${cur ? cur.src + '; ' : ''}Survey of India outline; heights, rivers, roads, railways, airports and ports as drawn on the map (Natural Earth and the map’s elevation grid).`, 24, y + 10, W - 230);
+    g.fillText(`Sources: ${cur ? cur.src + '; ' : ''}Survey of India outline; heights, rivers, roads, railways, ports and airports as drawn on the map (Natural Earth, OurAirports and the map’s elevation grid).`, 24, y + 10, W - 230);
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
     g.font = `600 12.5px ${sans}`;
-    g.fillStyle = '#25211c';
+    g.fillStyle = '#2a1a21';
     g.fillText(stamp, W - 24 - g.measureText(stamp).width, y + 10);
     c.toBlob(b => b && I.save(b, `${(cur ? 'india-' + cur.k : title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-view.png`), 'image/png');
   }
 
-  return { set, current: () => cur?.k || null, linkState, goAt, saveView };
+  return { menu: MENU, set, current: () => cur?.k || null, linkState, goAt, saveView };
 }

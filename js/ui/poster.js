@@ -64,7 +64,7 @@ export function createPoster(app) {
       serif = 'font-family="EB Garamond,Georgia,serif"',
       sans = 'font-family="Inter,Helvetica,Arial,sans-serif"';
     const leg = [
-      ['#25211c', 1.8, '', 'India (Survey of India outline)'],
+      ['#2a1a21', 1.8, '', 'India (Survey of India outline)'],
       L().states && ['#5b4a3a', 1.1, '6 2.5 1.2 2.5', 'State or territory'],
       L().districts && ['#78644e', 0.6, '', 'District (2011 census)'],
       L().rivers && ['#2f78a8', 1.6, '', 'River'],
@@ -77,26 +77,26 @@ export function createPoster(app) {
       fy0 = H * 0.105,
       fx1 = W - m * 0.6,
       fy1 = H - H * 0.05;
-    let o = `<path d="M0 0H${W}V${H}H0Z M${fx0} ${fy0}V${fy1}H${fx1}V${fy0}Z" fill="#fbf8f2" fill-rule="evenodd"/><rect x="${fx0}" y="${fy0}" width="${fx1 - fx0}" height="${fy1 - fy0}" fill="none" stroke="#25211c" stroke-width="1"/>`;
+    let o = `<path d="M0 0H${W}V${H}H0Z M${fx0} ${fy0}V${fy1}H${fx1}V${fy0}Z" fill="#fbf8f2" fill-rule="evenodd"/><rect x="${fx0}" y="${fy0}" width="${fx1 - fx0}" height="${fy1 - fy0}" fill="none" stroke="#2a1a21" stroke-width="1"/>`;
     const lx = fx0 + 14 * s,
       ly = fy1 - (leg.length * 15 + 8) * s;
     o += `<rect x="${fx0 + 6 * s}" y="${ly - 14 * s}" width="${235 * s}" height="${(leg.length * 15 + 16) * s}" rx="${4 * s}" fill="#fbf8f2" fill-opacity=".92"/>`;
-    o += `<text x="${W / 2}" y="${H * 0.058}" text-anchor="middle" ${serif} font-weight="600" font-size="${58 * s}" letter-spacing="${12 * s}" fill="#25211c">${esc(title().toUpperCase())}</text>`;
+    o += `<text x="${W / 2}" y="${H * 0.058}" text-anchor="middle" ${serif} font-weight="600" font-size="${58 * s}" letter-spacing="${12 * s}" fill="#2a1a21">${esc(title().toUpperCase())}</text>`;
     if (sub())
       o += `<text x="${W / 2}" y="${H * 0.058 + 28 * s}" text-anchor="middle" ${serif} font-style="italic" font-size="${19 * s}" fill="#5a4f43">${esc(sub())}</text>`;
     leg.forEach(([c, w, dash, t], i) => {
       const y = ly + i * 15 * s;
-      o += `<line x1="${lx}" x2="${lx + 28 * s}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${w * s * 1.3}" ${dash ? `stroke-dasharray="${dash}"` : ''}/><text x="${lx + 36 * s}" y="${y + 4 * s}" ${sans} font-size="${10 * s}" fill="#25211c">${t}</text>`;
+      o += `<line x1="${lx}" x2="${lx + 28 * s}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${w * s * 1.3}" ${dash ? `stroke-dasharray="${dash}"` : ''}/><text x="${lx + 36 * s}" y="${y + 4 * s}" ${sans} font-size="${10 * s}" fill="#2a1a21">${t}</text>`;
     });
     const bx = fx1 - 14 * s - sb.len,
       by = fy1 - 30 * s;
-    o += `<rect x="${bx - 10 * s}" y="${by - 20 * s}" width="${sb.len + 20 * s}" height="${46 * s}" rx="${4 * s}" fill="#fbf8f2" fill-opacity=".92"/><g ${sans} font-size="${9.5 * s}" fill="#25211c">`;
+    o += `<rect x="${bx - 10 * s}" y="${by - 20 * s}" width="${sb.len + 20 * s}" height="${46 * s}" rx="${4 * s}" fill="#fbf8f2" fill-opacity=".92"/><g ${sans} font-size="${9.5 * s}" fill="#2a1a21">`;
     for (let i = 0; i < 4; i++)
-      o += `<rect x="${bx + (i * sb.len) / 4}" y="${by}" width="${sb.len / 4}" height="${5 * s}" fill="${i % 2 ? '#fff' : '#25211c'}" stroke="#25211c" stroke-width=".6"/>`;
+      o += `<rect x="${bx + (i * sb.len) / 4}" y="${by}" width="${sb.len / 4}" height="${5 * s}" fill="${i % 2 ? '#fff' : '#2a1a21'}" stroke="#2a1a21" stroke-width=".6"/>`;
     o += `<text x="${bx}" y="${by - 5 * s}">0</text><text x="${bx + sb.len}" y="${by - 5 * s}" text-anchor="end">${fmt(sb.km)} km</text><text x="${bx + sb.len}" y="${by + 18 * s}" text-anchor="end" fill="#5a4f43">Scale true at 22°N</text></g>`;
     const nx = fx1 - 22 * s,
       ny = fy0 + 40 * s;
-    o += `<g transform="translate(${nx},${ny})"><path d="M0 ${-22 * s} L${8 * s} ${10 * s} L0 ${4 * s} L${-8 * s} ${10 * s} Z" fill="#25211c"/><text y="${-27 * s}" text-anchor="middle" ${serif} font-weight="600" font-size="${14 * s}" fill="#25211c">N</text></g>`;
+    o += `<g transform="translate(${nx},${ny})"><path d="M0 ${-22 * s} L${8 * s} ${10 * s} L0 ${4 * s} L${-8 * s} ${10 * s} Z" fill="#2a1a21"/><text y="${-27 * s}" text-anchor="middle" ${serif} font-weight="600" font-size="${14 * s}" fill="#2a1a21">N</text></g>`;
     o += `<text x="${fx0}" y="${H - H * 0.025}" ${sans} font-size="${7.5 * s}" fill="#5a4f43">Outline: Survey of India. States: DataMeet. Districts: Census 2011 (DataMeet). Heights: averaged ~9 km grid. Rivers and lines of actual control: Natural Earth. Made with Classic India.</text>`;
     return o;
   }

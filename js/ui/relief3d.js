@@ -14,20 +14,20 @@ export function createRelief(app) {
     root = $('insp'),
     Hp = () => app.vfacts.helpers();
   const REAL = [
-    [0, '#4f7f3f'],
-    [150, '#6f9a4c'],
-    [350, '#9db466'],
-    [600, '#c8c486'],
-    [900, '#d9c08a'],
-    [1400, '#c49a68'],
-    [2200, '#a5764f'],
-    [3200, '#8a6a55'],
-    [4300, '#a39383'],
-    [5000, '#d8d2ca'],
-    [5800, '#f7f5f1'],
+    [0, '#93bb86'],
+    [150, '#adca94'],
+    [350, '#cfdaa6'],
+    [600, '#e6dfae'],
+    [900, '#ecd3a0'],
+    [1400, '#dab382'],
+    [2200, '#c09672'],
+    [3200, '#a8846e'],
+    [4300, '#bbaea6'],
+    [5000, '#e0dad5'],
+    [5800, '#fbfaf7'],
   ];
-  const BG = { white: ['#ffffff', 0.26], paper: ['#faf7f2', 0.3], blue: ['#2e6aa6', 0.45], navy: ['#173e6b', 0.5] };
-  const STY = { real: 'Realistic', spectral: 'Spectral', strata: 'Terraced', data: 'Data' };
+  const BG = { white: ['#ffffff', 0.26], paper: ['#fdf8f7', 0.3], blue: ['#2e6aa6', 0.45], navy: ['#173e6b', 0.5] };
+  const STY = { real: 'Realistic', spectral: 'Colourful', strata: 'Terraced', data: 'Data' };
   // Terraced looks. The style keeps its old key ('strata') so saved links still work.
   const LOOKS = { colour: 'Colours', clay: 'Clay', paper: 'Paper', wood: 'Wood' };
   const HYPSO = [
@@ -165,7 +165,14 @@ export function createRelief(app) {
   const phone = () => matchMedia('(max-width:700px)').matches,
     fitK = () => {
       const r = root.getBoundingClientRect();
-      return Math.max(1, (0.8 * r.height) / r.width);
+      return Math.max(1, (0.82 * r.height) / Math.max(120, r.height - covered().reduce((a, b) => a + b)), r.height / r.width);
+    },
+    // height taken by the header and by the control bar; the model stands in the middle of what is left
+    covered = () => {
+      const r = root.getBoundingClientRect(),
+        top = root.querySelector('.ibar')?.getBoundingClientRect(),
+        bar = $('rlBar')?.getBoundingClientRect();
+      return [top?.height ? top.bottom - r.top : 0, bar?.height ? r.bottom - bar.top : 0];
     };
 
   // ---------- geometry for one area
@@ -705,7 +712,7 @@ export function createRelief(app) {
         : o.style === 'spectral'
           ? e => specC(Math.min(1, (e - lo) / span))
           : null;
-    const wallC = d3.rgb({ real: '#5c4a3a', spectral: '#3b3550', strata: '#8c8984', data: '#3e4a5a' }[o.style]);
+    const wallC = d3.rgb({ real: '#8f765f', spectral: '#3b3550', strata: '#8c8984', data: '#3e4a5a' }[o.style]);
     const tc = { r: 0, g: 0, b: 0 };
     for (const { B, m, tex } of parts) {
       const c = m.geometry.attributes.color.array,
@@ -974,13 +981,13 @@ export function createRelief(app) {
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#bf4a26', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
+      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#c2185b', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
       scene.add(sliceM);
       const segs = [];
       for (let k = 0; k + 5 < line.length; k += 3) if (Number.isFinite(line[k]) && Number.isFinite(line[k + 3])) segs.push(...line.slice(k, k + 6));
       const lg = new T.BufferGeometry();
       lg.setAttribute('position', new T.Float32BufferAttribute(segs, 3));
-      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#25211c' }));
+      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#2a1a21' }));
       scene.add(sliceL);
     }
     profile(prof, la);
@@ -1005,8 +1012,8 @@ export function createRelief(app) {
         .y1(p => y(p[1])),
       top = ins.reduce((b, p) => (p[1] > b[1] ? p : b), ins[0] || [0, 0, 0]);
     $('rlProfT').textContent = `Slice at ${la.toFixed(2)}° N, west to east`;
-    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#bf4a26" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#25211c" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#6a635a">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#6a635a">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
-      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#25211c"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#25211c">${fmt(Math.round(top[1]))} m</text>` : ''
+    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#c2185b" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#2a1a21" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#6a635a">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#6a635a">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
+      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#2a1a21"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#2a1a21">${fmt(Math.round(top[1]))} m</text>` : ''
     }</svg>`;
   }
   const vec = () => new T.Vector3();
@@ -1240,6 +1247,8 @@ export function createRelief(app) {
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     R.setSize(r.width, r.height);
     cam.aspect = r.width / r.height;
+    const [top, bar] = covered();
+    cam.setViewOffset(r.width, r.height, 0, (bar - top) / 2, r.width, r.height);
     cam.updateProjectionMatrix();
     kick();
   }
@@ -1317,6 +1326,7 @@ export function createRelief(app) {
     parts = [];
     G0 = await build(o.scope);
     parts.push(makePart(G0, 0));
+    size();
     if (o.cmp && o.scope && o.cmp !== o.scope) {
       const B2 = await build(o.cmp);
       parts.push(makePart(B2, G0.half + B2.half + G0.ext * 0.12));
@@ -1524,22 +1534,20 @@ export function createRelief(app) {
       <div class="seg" role="group" aria-label="Style">${Object.entries(STY)
         .map(([k, t]) => `<button data-st="${k}" aria-pressed="${k === o.style}">${t}</button>`)
         .join('')}</div>
-      <div class="rter" id="rlTer"${TER() ? '' : ' hidden'}><div class="seg" role="group" aria-label="Look">${Object.entries(LOOKS)
+      <div class="rtime"><label class="prx">Time<input type="range" id="rlTime" min="300" max="1260" step="5" value="${o.sunT ?? 720}" aria-label="Time of day, India time" aria-valuetext="${o.sunT == null ? 'off' : hhmm(o.sunT)}"></label><output id="rlTimeV" for="rlTime">${o.sunT == null ? 'Sunlight off' : hhmm(o.sunT)}</output><button class="pill" id="rlDay" aria-pressed="false">Play the day</button></div>
+      <button class="pill" id="rlSliceB" aria-pressed="${o.slice != null}" aria-controls="rlProf">Slice</button>
+      <button class="pill" id="rlOptBtn" aria-expanded="false" aria-controls="rlOpt">Options</button>
+      <button class="pill" id="rlSave">Save</button>
+      <button class="pill dark" id="rlBack">Back to the map</button></div>
+      <div class="ropt" id="rlOpt" hidden>
+        <p class="poph">Look</p><div class="rter" id="rlTer"${TER() ? '' : ' hidden'}><div class="seg" role="group" aria-label="Look">${Object.entries(LOOKS)
         .map(([k, t]) => `<button data-lk="${k}" aria-pressed="${k === o.look}">${t}</button>`)
-        .join('')}</div><label class="prx">Layers<input type="range" id="rlLayers" min="6" max="60" step="1" value="${o.layers}" aria-label="Number of layers"></label><button class="pill" id="rlRise">Build it up</button><button class="pill" id="rlSoft" aria-pressed="false">Soft light</button></div>
-      <div class="bgs" role="group" aria-label="Background">${Object.entries(BG)
+        .join('')}</div><label class="prx">Layers<input type="range" id="rlLayers" min="6" max="60" step="1" value="${o.layers}" aria-label="Number of layers"></label><button class="pill" id="rlRise">Build it up</button><button class="pill" id="rlSoft" aria-pressed="false">Soft light</button></div><div class="rlook"><label class="prx">Hills<input type="range" id="rlEx" min="1" max="100" value="30" aria-label="Height exaggeration"></label><label class="prx rsun">Light from<input type="range" id="rlAz" min="0" max="359" value="${o.az}" aria-label="Sun direction"></label><div class="prx">Background<div class="bgs" role="group" aria-label="Background">${Object.entries(BG)
         .map(
           ([k, [c]]) =>
             `<button data-bg="${k}" aria-pressed="${k === o.bg}" style="background:${c}" aria-label="${k} background" title="${k}"></button>`,
         )
-        .join('')}</div>
-      <label class="prx">Height<input type="range" id="rlEx" min="1" max="100" value="30" aria-label="Height exaggeration"></label><label class="prx">Sun<input type="range" id="rlAz" min="0" max="359" value="${o.az}" aria-label="Sun direction"></label>
-      <div class="rtime"><label class="prx">Time<input type="range" id="rlTime" min="300" max="1260" step="5" value="${o.sunT ?? 720}" aria-label="Time of day, India time" aria-valuetext="${o.sunT == null ? 'off' : hhmm(o.sunT)}"></label><output id="rlTimeV" for="rlTime">${o.sunT == null ? 'Real sun: off' : hhmm(o.sunT)}</output><button class="pill" id="rlDay" aria-pressed="false">Play the day</button></div>
-      <button class="pill" id="rlSliceB" aria-pressed="${o.slice != null}" aria-controls="rlProf">Slice</button>
-      <button class="pill" id="rlOptBtn" aria-expanded="false" aria-controls="rlOpt">Options</button>
-      <label class="vh" for="rlSaveAs">Save as</label><select id="rlSaveAs"><option value="png">PNG</option><option value="clear">PNG, no background</option><option value="poster">Poster (2480 × 3508)</option><option value="video">Turntable video, 10 s</option></select><button class="pill" id="rlSave">Save</button>
-      <button class="pill dark" id="rlBack">Back to the map</button></div>
-      <div class="ropt" id="rlOpt" hidden>
+        .join('')}</div></div><label class="prx rsave" for="rlSaveAs">Save as<select id="rlSaveAs"><option value="png">Picture</option><option value="clear">Picture, no background</option><option value="poster">Poster, A4</option><option value="video">Spinning video, 10 s</option></select></label></div>
         <p class="poph">Time and season</p><div class="row"><label class="tlbl" for="rlMonth">Month</label><select id="rlMonth">${MONTHS.map((n, i) => `<option value="${i + 1}"${i + 1 === o.month ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="pill" data-tg="snow" aria-pressed="${o.snow}">Snow by season</button></div><p class="note" id="rlSunN">The real sun follows the month and the place. Snow is an estimate from height, latitude and month.</p>
         <p class="poph">Show on the land</p><div class="row"><button class="pill" data-tg="rivers" aria-pressed="${o.rivers}">Rivers</button><button class="pill" data-tg="borders" aria-pressed="${o.borders}">Borders</button><button class="pill" data-tg="places" aria-pressed="${o.places}">Places and peaks</button></div>
         <div class="row"><button class="pill" data-tg="golden" aria-pressed="${o.golden}">Golden hour</button><button class="pill" data-tg="safe" aria-pressed="${o.safe}">Colour-blind safe</button><button class="pill" data-tg="sea" aria-pressed="${o.sea}" id="rlSeaBtn">Sea floor and neighbours</button></div>
@@ -1558,7 +1566,7 @@ export function createRelief(app) {
               `<button class="pill" data-vw="${k}">${{ all: 'All of India', himalaya: 'Himalaya', northeast: 'Northeast', ghats: 'Ghats', deccan: 'Deccan' }[k]}</button>`,
           )
           .join('')}</div>
-          <div class="row"><select id="rlSaveAs2" aria-label="Save as"><option value="png">PNG</option><option value="clear">PNG, no background</option><option value="poster">Poster</option><option value="video">Turntable video</option></select><button class="pill" id="rlSave2">Save</button></div></div>
+          <div class="row"><select id="rlSaveAs2" aria-label="Save as"><option value="png">Picture</option><option value="clear">Picture, no background</option><option value="poster">Poster</option><option value="video">Spinning video</option></select><button class="pill" id="rlSave2">Save</button></div></div>
         <div id="rlTourBox"><p class="poph">Fly-through</p><div class="row" id="rlTourBtns">${Object.entries(TOURS)
           .map(([k, t]) => `<button class="pill" data-tour="${k}" aria-pressed="false">${esc(t[0])}</button>`)
           .join('')}</div></div>
@@ -1656,21 +1664,21 @@ export function createRelief(app) {
           await colours();
         }),
     );
-    document.querySelectorAll('#rlBar [data-bg]').forEach(
+    document.querySelectorAll('#rlOpt [data-bg]').forEach(
       b =>
         (b.onclick = () => {
           o.bg = b.dataset.bg;
-          document.querySelectorAll('#rlBar [data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b));
+          document.querySelectorAll('#rlOpt [data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b));
           background();
           overlays();
           kick();
         }),
     );
-    document.querySelectorAll('#rlBar [data-lk]').forEach(
+    document.querySelectorAll('#rlOpt [data-lk]').forEach(
       b =>
         (b.onclick = async () => {
           o.look = b.dataset.lk;
-          document.querySelectorAll('#rlBar [data-lk]').forEach(x => x.setAttribute('aria-pressed', x === b));
+          document.querySelectorAll('#rlOpt [data-lk]').forEach(x => x.setAttribute('aria-pressed', x === b));
           heights();
           await colours();
         }),
@@ -1703,7 +1711,7 @@ export function createRelief(app) {
     const setTime = v => {
       o.sunT = v;
       $('rlTime').setAttribute('aria-valuetext', v == null ? 'off' : hhmm(v));
-      $('rlTimeV').textContent = v == null ? 'Real sun: off' : `${hhmm(v)} India time${(() => {
+      $('rlTimeV').textContent = v == null ? 'Sunlight off' : `${hhmm(v)} India time${(() => {
         const a = sunAt(v).alt;
         return a < -6 ? ' · night' : a < 0 ? ' · twilight' : a < 8 ? ' · low sun' : '';
       })()}`;
@@ -1854,6 +1862,7 @@ export function createRelief(app) {
     }
     R.setPixelRatio(1);
     R.setSize(w, h, false);
+    cam.clearViewOffset();
     cam.aspect = w / h;
     if (trans) {
       background(true);
@@ -1902,7 +1911,7 @@ export function createRelief(app) {
       const g = c.getContext('2d'),
         [bg] = BG[o.bg],
         dark = o.bg === 'navy' || o.bg === 'blue',
-        ink = dark ? '#f6f1e7' : '#25211c',
+        ink = dark ? '#f6f1e7' : '#2a1a21',
         mute = dark ? 'rgba(246,241,231,.75)' : '#6a635a';
       g.fillStyle = bg;
       g.fillRect(0, 0, W, H);

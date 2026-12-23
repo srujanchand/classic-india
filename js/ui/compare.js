@@ -3,8 +3,8 @@
 // Zones add up their states (census shares from summed counts, heights weighted by area, border = outer edge).
 // Districts use their own 2011 Census row; land figures are measured on this map's grid.
 // Cities have their own 2011 population and location; census rates for a city are those of the district it sits in, and say so.
-import { fmt, esc } from '../core/stats.js';
-import { RAMPS, DIVERGING } from '../core/palette.js';
+import { fmt, esc, people } from '../core/stats.js';
+import { PLACE_RAMPS, DIVERGING } from '../core/palette.js';
 
 export function createCompare(app) {
   const d3 = window.d3,
@@ -12,13 +12,11 @@ export function createCompare(app) {
     { D, X } = app,
     $ = id => document.getElementById(id),
     H = () => app.vfacts.helpers();
-  const COL = ['#8a4f9e', '#b07408', '#0a95a0', '#c2185b']; // validated: every pair stays apart, colour-blind included, on the paper background
+  const COL = ['#6a4fc9', '#d17d05', '#0a949c', '#8a3a2a']; // validated: every pair stays apart, colour-blind included, on the paper background
   const nm = id => D.names[id - 1],
     r10 = v => fmt(Math.round(v / 10) * 10),
     pct = v => v.toFixed(0) + '%',
     ord = n => n + (['st', 'nd', 'rd'][((((n + 90) % 100) - 10) % 10) - 1] || 'th'),
-    people = v =>
-      v >= 1e9 ? (v / 1e9).toFixed(2) + ' bn' : v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 ? 2 : 1) + ' m' : fmt(Math.round(v / 1000) * 1000),
     km = (a, b) => d3.geoDistance(a, b) * 6371;
   const SUM = ['pop', 'male', 'female', 'literate', 'litM', 'litF', 'hh'],
     HH = ['elec', 'toilet', 'lpg', 'tap', 'phone'];
@@ -381,8 +379,10 @@ export function createCompare(app) {
     if (!polys.length) return '';
     const gap = 14,
       k = Math.min((W - gap * (polys.length + 1)) / d3.sum(polys, p => p.w), 160 / d3.max(polys, p => p.h)),
-      Hh = d3.max(polys, p => p.h) * k + 40;
-    let x = gap;
+      Hh = d3.max(polys, p => p.h) * k + 52;
+    let x = gap,
+      end = -1e9,
+      up = false;
     const body = polys
       .map(p => {
         const ox = x;
@@ -395,17 +395,31 @@ export function createCompare(app) {
                 'M' +
                 r
                   .filter((_, j) => j % st === 0)
-                  .map(([lo, la]) => `${(ox + (lo - p.x0) * 111.32 * kx * k).toFixed(1)},${(Hh - 26 - (la - p.y0) * 111.32 * k).toFixed(1)}`)
+                  .map(([lo, la]) => `${(ox + (lo - p.x0) * 111.32 * kx * k).toFixed(1)},${(Hh - 36 - (la - p.y0) * 111.32 * k).toFixed(1)}`)
                   .join('L') +
                 'Z'
               );
             })
             .join('');
-        const lab = p.it.type === 'district' ? p.it.short : p.it.name;
-        return `<path d="${P(p.rings)}" fill="${COL[p.ci]}" fill-opacity=".85" stroke="#ffffff" stroke-width=".5"/><text x="${ox + (p.w * k) / 2}" y="${Hh - 8}" text-anchor="middle" class="cmplab">${esc(lab.length > 18 ? lab.slice(0, 17) + '…' : lab)}</text>`;
+        const lab = p.it.type === 'district' ? p.it.short : p.it.name,
+          cx = ox + (p.w * k) / 2,
+          lw = Math.min(18, lab.length) * 6.3;
+        up = cx - lw / 2 < end + 4 && !up;
+        end = Math.max(end, cx + lw / 2);
+        return `<path d="${P(p.rings)}" fill="${COL[p.ci]}" fill-opacity=".85" stroke="#ffffff" stroke-width=".5"/><text x="${Math.max(lw / 2, Math.min(W - lw / 2, cx))}" y="${Hh - (up ? 4 : 18)}" text-anchor="middle" class="cmplab">${esc(lab.length > 18 ? lab.slice(0, 17) + '…' : lab)}</text>`;
       })
       .join('');
     return `<p class="lbl cmpcap">Same scale</p><svg class="cmpshapes" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Outlines at the same scale">${body}</svg>`;
+  }
+  // a name on one line, or on two when the space is narrow
+  function nameLines(n, w, x) {
+    if (n.length * 6.4 <= w) return esc(n);
+    const ws = n.split(' ');
+    if (ws.length < 2) return esc(n);
+    const cut = d3.minIndex(d3.range(1, ws.length), k => Math.abs(ws.slice(0, k).join(' ').length - n.length / 2)) + 1,
+      m = Math.max(4, Math.floor(w / 6.4)),
+      sh = t => esc(t.length > m + 3 ? t.slice(0, m + 1) + '…' : t);
+    return `<tspan x="${x.toFixed(1)}">${sh(ws.slice(0, cut).join(' '))}</tspan><tspan x="${x.toFixed(1)}" dy="13">${sh(ws.slice(cut).join(' '))}</tspan>`;
   }
   // people as circles: area stands for people
   function circles(its, W) {
@@ -414,12 +428,12 @@ export function createCompare(app) {
     const mx = d3.max(v, q => q[2]),
       R = Math.min(56, (W - 20) / (v.length * 2.3)),
       r = p => Math.max(3, R * Math.sqrt(p / mx)),
-      Hh = R * 2 + 44,
-      step = W / v.length;
+      step = W / v.length,
+      Hh = R * 2 + (v.some(q => q[0].name.length * 6.4 > step) ? 58 : 44);
     const body = v
       .map(
         ([it, i, p], j) =>
-          `<circle class="grow" cx="${(step * (j + 0.5)).toFixed(1)}" cy="${R + 8}" r="${r(p).toFixed(1)}" fill="${COL[i]}" fill-opacity=".85"><title>${esc(it.name)}: ${people(p)}</title></circle><text x="${(step * (j + 0.5)).toFixed(1)}" y="${Hh - 20}" text-anchor="middle" class="cmplab">${esc(it.name.length > 16 ? it.name.slice(0, 15) + '…' : it.name)}</text><text x="${(step * (j + 0.5)).toFixed(1)}" y="${Hh - 6}" text-anchor="middle" class="sxt">${people(p)}</text>`,
+          `<circle class="grow" cx="${(step * (j + 0.5)).toFixed(1)}" cy="${R + 8}" r="${r(p).toFixed(1)}" fill="${COL[i]}" fill-opacity=".85"><title>${esc(it.name)}: ${people(p)}</title></circle><text x="${(step * (j + 0.5)).toFixed(1)}" y="${R * 2 + 24}" text-anchor="middle" class="cmplab">${nameLines(it.name, step, step * (j + 0.5))}</text><text x="${(step * (j + 0.5)).toFixed(1)}" y="${Hh - 6}" text-anchor="middle" class="sxt">${people(p)}</text>`,
       )
       .join('');
     return `<p class="lbl cmpcap">People, 2011 (circle area)</p><svg class="cmpcircles" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="People as circles">${body}</svg>`;
@@ -526,7 +540,33 @@ export function createCompare(app) {
   }
 
   // ---- the table: growing bars, highest and lowest marked, ranks under each value, India beside the label
+  function rowsHTML(its) {
+    let grp = '',
+      out = '';
+    for (const p of points()) {
+      const vals = its.map(it => p[3](it));
+      if (p[6] ? vals.every(v => !v) : !vals.some(Number.isFinite)) continue;
+      if (p[1] !== grp) {
+        grp = p[1];
+        out += `<h3 class="crg">${esc(grp)}</h3>`;
+      }
+      const nums = vals.filter(Number.isFinite),
+        mx = Math.max(...nums, 1e-9),
+        hi = Math.max(...nums);
+      out += `<div class="crm"><h4>${esc(p[2])}${!p[6] && p[5] != null ? `<small>India ${p[4](p[5])}</small>` : ''}</h4>${vals
+        .map((v, i) => {
+          const n = `<span><i style="background:${COL[i]}"></i>${esc(its[i].type === 'district' ? its[i].short : its[i].name)}</span>`;
+          if (p[6]) return `<div class="crt">${n}<b>${v ? p[4](v) : '—'}</b></div>`;
+          if (!Number.isFinite(v)) return `<div class="crr">${n}<s></s><b>—</b></div>`;
+          const c = context(p, its[i], v);
+          return `<div class="crr${v === hi && nums.length > 1 ? ' top' : ''}">${n}<s><u style="width:${Math.max(2, (v / mx) * 100)}%;background:${COL[i]}"></u></s><b>${p[4](v)}${c && c !== '&nbsp;' ? `<small>${c}</small>` : ''}</b></div>`;
+        })
+        .join('')}</div>`;
+    }
+    return `<div class="crows">${out}</div>`;
+  }
   function table(its, big) {
+    if (!big && its.length > 2) return rowsHTML(its);
     const P = points();
     let grp = '',
       rows = '';
@@ -704,7 +744,7 @@ export function createCompare(app) {
     lit: ['Can read and write (all ages)', r => (r.literate / r.pop) * 100, pct],
     gap: ['Reading gap, men minus women (points)', r => (r.litM / r.male - r.litF / r.female) * 100, v => v.toFixed(0)],
     sex: ['Women per 1,000 men', r => (r.female / r.male) * 1000, v => String(Math.round(v))],
-    pop: ['People', r => r.pop, v => (v >= 1e6 ? (v / 1e6).toFixed(1) + ' m' : fmt(Math.round(v / 1000)) + 'k')],
+    pop: ['People', r => r.pop, people],
     dens: ['People per km²', (r, id, area) => r.pop / area, v => fmt(Math.round(v))],
   };
   let mode = 'side',
@@ -764,7 +804,7 @@ export function createCompare(app) {
                 `<circle cx="${x(d.v).toFixed(1)}" cy="${(y0 + rowH / 2 + (((k * 7919) % 17) - 8) * 0.9).toFixed(1)}" r="${W < 500 ? 3.2 : 4}" fill="${COL[i]}" fill-opacity=".72" stroke="#ffffff" stroke-width=".6"><title>${esc(d.n)} (${esc(nm(d.st))}): ${f(d.v)}</title></circle>`,
             )
             .join('') +
-          (Number.isFinite(sv) ? `<line x1="${x(sv)}" x2="${x(sv)}" y1="${y0 + 4}" y2="${y0 + rowH - 4}" stroke="#25211c" stroke-width="2.4"/>` : '')
+          (Number.isFinite(sv) ? `<line x1="${x(sv)}" x2="${x(sv)}" y1="${y0 + 4}" y2="${y0 + rowH - 4}" stroke="#2a1a21" stroke-width="2.4"/>` : '')
         );
       })
       .join('');
@@ -807,6 +847,13 @@ export function createCompare(app) {
     }
     return out.map(s => `<li>${esc(s)}</li>`).join('');
   }
+  // one key for all: a row of tints per place, the same steps for everyone
+  function placeKey(ar) {
+    const th = d3.scaleQuantile(ar.flatMap(districtsOf).map(d => d.v), [0, 1, 2, 3, 4]).quantiles(),
+      f = DM[dm][2],
+      cuts = [`under ${f(th[0])}`, ...[1, 2, 3].map(k => `${f(th[k - 1])}–${f(th[k])}`), `${f(th[3])}+`];
+    return `<span class="mkey" style="--n:5"><b>${esc(DM[dm][0])}</b>${cuts.map(c => `<small>${c}</small>`).join('')}${ar.map((it, i) => `<b>${esc(it.name)}</b>${PLACE_RAMPS[i].map(c => `<i style="background:${c}"></i>`).join('')}`).join('')}</span>`;
+  }
   function insideHTML(its, W, bigV) {
     const groups = its.map(districtsOf),
       f = DM[dm][2],
@@ -824,7 +871,7 @@ export function createCompare(app) {
         n = bigV ? 10 : 6;
       list = `<div class="dtops"><div><p class="lbl">Highest ${n}</p>${all.slice(0, n).map(row).join('')}</div><div><p class="lbl">Lowest ${n}</p>${all.slice(-n).reverse().map(row).join('')}</div></div>`;
     }
-    return `${bigV ? '' : sel}<ul class="cmps">${insideSentences(its, groups)}</ul>${strip(its, groups, W)}${list}`;
+    return `${bigV ? '' : sel + `<div class="mkeybox">${placeKey(its)}</div>`}<ul class="cmps">${insideSentences(its, groups)}</ul>${strip(its, groups, W)}${list}`;
   }
 
   // ================= difference map: every district against one place, on one measure =================
@@ -886,7 +933,7 @@ export function createCompare(app) {
       `<ul class="cmps"><li>Of ${ds.length} districts, ${hi} are higher and ${lo} lower than ${esc(it.name)}.</li><li>${cnt[2]} are about the same; ${cnt[0] + cnt[4]} are far off one way or the other.</li></ul>` +
       `<div class="bars dbars dbands">${bars}</div>` +
       `<p class="lbl cmpcap">Closest to ${esc(it.name)}</p><div class="cmpnear">${near.map(d => `<button class="pill" data-add="d:${d.id}">${esc(d.n)} <small>${f(d.v)}</small></button>`).join('')}</div>` +
-      `<div class="row"><button class="pill" id="cmpLink">Copy link</button></div><p class="note">Districts on 2011 boundaries, Census of India 2011. Colours show how far each district is from ${esc(it.name)}, not whether higher is better.${ratioM() ? ' People and crowding compare as ratios.' : ''} Tap a district above to add it to the comparison. Only the first item is used here.</p>`
+      `<div class="row"><button class="pill" id="cmpLink">Share</button></div><p class="note">Districts on 2011 boundaries, Census of India 2011. Colours show how far each district is from ${esc(it.name)}, not whether higher is better.${ratioM() ? ' People and crowding compare as ratios.' : ''} Tap a district above to add it to the comparison. Only the first item is used here.</p>`
     );
   }
 
@@ -957,7 +1004,7 @@ export function createCompare(app) {
       )
       .join('');
     const cities = its.filter(it => it && it.type === 'city'),
-      tools = `<div class="cmptools"><button class="link" id="cmpDraw"${n >= 4 ? ' disabled' : ''}>or draw an area on the map</button>${
+      tools = `<div class="cmptools"><button class="link" id="cmpDraw"${n >= 4 ? ' disabled' : ''}>Draw an area</button>${
         cities.length && n < 4
           ? `<span class="arnd">Area around ${cities.map(c => `<button class="pill" data-around="${c.i}">${esc(c.name)}</button>`).join('')}<select id="cmpRad" aria-label="Distance around the city">${[25, 50, 100, 200].map(r => `<option value="${r}"${r === rad ? ' selected' : ''}>${r} km</option>`).join('')}</select></span>`
           : ''
@@ -985,16 +1032,16 @@ export function createCompare(app) {
   }
   function html(cmp) {
     const its = listOf(cmp);
-    const seg = `<p class="cmpqh">How to compare</p><div class="seg cmpmode" role="group" aria-label="How to compare"><button data-cm="side" aria-pressed="${mode === 'side'}">Side by side</button><button data-cm="inside" aria-pressed="${mode === 'inside'}">Inside: districts</button><button data-cm="diff" aria-pressed="${mode === 'diff'}">Difference map</button></div>`;
+    const seg = `<p class="cmpqh">How to compare</p><div class="seg cmpmode" role="group" aria-label="How to compare"><button data-cm="side" aria-pressed="${mode === 'side'}">Side by side</button><button data-cm="inside" aria-pressed="${mode === 'inside'}">Its districts</button><button data-cm="diff" aria-pressed="${mode === 'diff'}">Difference</button></div>`;
     const fold = `<details class="cmpqp"><summary>Quick picks</summary>${presetsHTML(its)}</details>`,
-      studio = `<button class="stentry" id="cmpTwo"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>Open Compare studio</b><small>${its.length >= 2 ? esc(its[0].name + ' and ' + its[1].name) + ' on a full page, side by side' : 'Two places on a full page: maps side by side, true size and insights'}</small></span><i aria-hidden="true">›</i></button>`,
+      studio = `<button class="stentry" id="cmpTwo"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>See the full comparison</b><small>${its.length >= 2 ? esc(its[0].name + ' and ' + its[1].name) + ' on a full page, side by side' : 'Two places on a full page: maps side by side, true size and insights'}</small></span><i aria-hidden="true">›</i></button>`,
       // first the places, then how to compare them (once there is something to compare), then the full-page studio
       top =
         `<p class="cmpintro">Pick two to four places: states, zones, districts or cities. Or tap them on the map.</p>` +
         picker(cmp) +
         (why ? `<p class="cmpwhy">${esc(why)}</p>` : '') +
         (its.length ? seg : '') +
-        (its.length >= 2 ? studio : `<p class="actl"><button class="link" id="cmpTwo">Or open the full-page Compare studio</button></p>`);
+        (its.length >= 2 ? studio : `<button class="pill" id="cmpTwo">Compare on a full page</button>`);
     if (mode === 'diff') {
       if (!its.length) return top + presetsHTML(its) + '<p class="note">Choose a place to measure every district against: a state, zone, district, city or an area you draw.</p>';
       if (!ready) return top + '<p class="note">Loading districts…</p>';
@@ -1009,7 +1056,7 @@ export function createCompare(app) {
         fold +
         (ar.length < its.length ? '<p class="note">Cities and single districts are left out here: this view spreads out every district of a state or zone.</p>' : '') +
         insideHTML(ar, 340) +
-        `<div class="row"><button class="pill dark" id="cmpBig">Open large</button><button class="pill" id="cmpLink">Copy link</button></div><p class="note">Districts on 2011 boundaries, Census of India 2011.${dm === 'dens' ? ' District areas are measured on this map’s ~9 km grid, so figures for small city districts are rough.' : ''}</p>`
+        `<div class="row"><button class="pill dark" id="cmpBig">Open large</button><button class="pill" id="cmpLink">Share</button></div><p class="note">Districts on 2011 boundaries, Census of India 2011.${dm === 'dens' ? ' District areas are measured on this map’s ~9 km grid, so figures for small city districts are rough.' : ''}</p>`
       );
     }
     if (its.length < 2)
@@ -1029,7 +1076,7 @@ export function createCompare(app) {
       between(its, 340) +
       table(its, false) +
       (tw ? twinHTML(tw) : '') +
-      `<div class="row"><button class="pill" id="cmpBig">Open large</button><button class="pill" id="cmpCard">Save as image</button><button class="pill" id="cmpLink">Copy link</button><button class="pill" data-surprise>Surprise me</button></div><p class="note">▲ highest and ▼ lowest of these. Under each value: rank among the 36 states and UTs, a district's rank in its state and in India, a city's rank among the ${TOWNS().length} cities on this map, or a zone's share of India. City rows marked “its district” use the census figures of the district the city sits in. Land and border numbers are measured on this map; people and homes from the 2011 Census.</p>`
+      `<div class="row"><button class="pill" id="cmpBig">Open large</button><button class="pill" id="cmpCard">Save as a picture</button><button class="pill" id="cmpLink">Share</button><button class="pill" data-surprise>Surprise me</button></div><p class="note">▲ highest and ▼ lowest of these. Under each value: rank among the 36 states and UTs, a district's rank in its state and in India, a city's rank among the ${TOWNS().length} cities on this map, or a zone's share of India. City rows marked “its district” use the census figures of the district the city sits in. Land and border numbers are measured on this map; people and homes from the 2011 Census.</p>`
     );
   }
   function twinHTML(it) {
@@ -1081,16 +1128,16 @@ export function createCompare(app) {
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif',
       colW = (W - 360 - 60) / its.length;
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, W, Hc);
     g.fillStyle = '#ffffff';
     g.beginPath();
     g.roundRect(30, 30, W - 60, Hc - 60, 24);
     g.fill();
-    g.fillStyle = '#bf4a26';
+    g.fillStyle = '#c2185b';
     g.font = `600 22px ${sans}`;
     g.fillText('COMPARE', 70, 92);
-    g.fillStyle = '#25211c';
+    g.fillStyle = '#2a1a21';
     g.font = `600 44px ${serif}`;
     let t = its.map(it => it.name).join(' · ');
     while (g.measureText(t).width > W - 140 && t.length > 10) t = t.slice(0, -2);
@@ -1101,7 +1148,7 @@ export function createCompare(app) {
       g.beginPath();
       g.arc(x + 9, 196, 9, 0, 7);
       g.fill();
-      g.fillStyle = '#25211c';
+      g.fillStyle = '#2a1a21';
       g.font = `600 20px ${sans}`;
       let n = it.name;
       while (g.measureText(n).width > colW - 34 && n.length > 4) n = n.slice(0, -2);
@@ -1123,7 +1170,7 @@ export function createCompare(app) {
       vals.forEach((v, i) => {
         const x = 360 + i * colW;
         if (!Number.isFinite(v)) return;
-        g.fillStyle = '#25211c';
+        g.fillStyle = '#2a1a21';
         g.font = `${v === hi && nums.length > 1 ? 700 : 500} 21px ${sans}`;
         g.fillText(p[4](v).replace(/&nbsp;/g, ' '), x, y);
         g.fillStyle = COL[i];
@@ -1316,9 +1363,9 @@ export function createCompare(app) {
         ring = ref.type === 'city' ? null : ref.type === 'zone' || ref.type === 'state' ? app.regions.stats(ref.ids).outline : [[...ringsOf(ref)[0], ringsOf(ref)[0][0]]];
       I.setMarks({
         choro: { lay: 1, vals: ds.map(d => [d.id, DCOL[d.b]]) },
-        paths: ring ? [{ rings: ring, color: '#25211c', w: 2.6 }] : [],
-        dots: ref.type === 'city' ? [{ lo: ref.lo, la: ref.la, color: '#25211c' }] : undefined,
-        text: ref.type === 'city' ? [[ref.lo, ref.la, ref.name, '#25211c']] : undefined,
+        paths: ring ? [{ rings: ring, color: '#2a1a21', w: 2.6 }] : [],
+        dots: ref.type === 'city' ? [{ lo: ref.lo, la: ref.la, color: '#2a1a21' }] : undefined,
+        text: ref.type === 'city' ? [[ref.lo, ref.la, ref.name, '#2a1a21']] : undefined,
         legend: DCOL.map((c, k) => [c, labs[k], 'area']),
       });
       I.fitBounds(68, 7, 97.5, 36, 0.04);
@@ -1328,20 +1375,18 @@ export function createCompare(app) {
       const ar = its.filter(areal);
       if (!ready || !ar.length) return;
       const ds = ar.flatMap(districtsOf),
-        BL = RAMPS.neutral,
         q = d3.scaleQuantile(
           ds.map(d => d.v),
-          BL,
-        ),
-        th = q.quantiles(),
-        f = DM[dm][2];
+          [0, 1, 2, 3, 4],
+        );
+      // each place keeps its own colour; light to dark means the same amount in all of them
       I.setMarks({
-        choro: { lay: 1, vals: ds.map(d => [d.id, q(d.v)]) },
-        paths: ar.map((it, i) => ({ rings: app.regions.stats(it.ids).outline, color: ar.length > 1 ? COL[i] : '#25211c', w: 2.4 })),
-        legend: BL.map((c, i) => [c, i === 0 ? `under ${f(th[0])}` : i === 4 ? `${f(th[3])} or more` : `${f(th[i - 1])}–${f(th[i])}`, 'area']),
+        choro: { lay: 1, vals: ar.flatMap((it, i) => districtsOf(it).map(d => [d.id, PLACE_RAMPS[i][q(d.v)]])) },
+        paths: ar.map((it, i) => ({ rings: app.regions.stats(it.ids).outline, color: PLACE_RAMPS[i][4], w: 2.2 })),
+        legendHTML: placeKey(ar),
       });
       const b = d3.geoBounds({ type: 'FeatureCollection', features: ar.flatMap(it => it.ids).map(id => I.feat[0].get(id)) });
-      I.fitBounds(b[0][0], b[0][1], b[1][0], b[1][1], 0.1);
+      I.fitBounds(b[0][0], b[0][1] - (b[1][1] - b[0][1]) * 0.18, b[1][0], b[1][1], 0.08); // room for the key below
       return;
     }
     const fill = c => {
@@ -1367,7 +1412,7 @@ export function createCompare(app) {
         ...its.filter(it => it.type === 'zone').map(it => ({ rings: app.regions.stats(it.ids).outline, color: COL[its.indexOf(it)], w: 2.6 })),
         ...its.filter(it => AREAL[it.type]).map(it => ({ rings: [[...it.poly, it.poly[0]]], color: COL[its.indexOf(it)], w: 2.4 })),
       ],
-      lines: city.length >= 2 ? [{ rings: [[[city[0][0].lo, city[0][0].la], [city[1][0].lo, city[1][0].la]]], color: '#25211c', dash: [6, 4] }] : undefined,
+      lines: city.length >= 2 ? [{ rings: [[[city[0][0].lo, city[0][0].la], [city[1][0].lo, city[1][0].la]]], color: '#2a1a21', dash: [6, 4] }] : undefined,
       dots: city.map(([it, i]) => ({ lo: it.lo, la: it.la, color: COL[i] })),
       text: city.map(([it, i]) => [it.lo, it.la, it.name, COL[i]]),
       legend: its.map((it, i) => [COL[i], it.name, it.type === 'city' ? 'point' : 'area']),

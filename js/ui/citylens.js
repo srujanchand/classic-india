@@ -6,11 +6,11 @@
 //   - height and slope from the elevation grid, distance to the sea from the coastline
 //   - built-up land from Natural Earth's urban areas
 // A city's "place" is the land within 50 km of it; a district, state or zone is its own land.
-import { fmt } from '../core/stats.js';
+import { fmt, people } from '../core/stats.js';
 
 const pct0 = v => Math.round(v) + '%';
 const kmF = v => fmt(Math.round(v)) + ' km';
-const ppl = v => (v >= 1e7 ? (v / 1e6).toFixed(0) + ' m' : v >= 1e6 ? (v / 1e6).toFixed(1) + ' m' : fmt(Math.round(v / 1000)) + 'k');
+const ppl = people;
 
 // [key, label, direction (+1 more is higher on the scale), format, short label]
 export const DIMS = [
@@ -133,7 +133,7 @@ export function createCityLens(app) {
       return 111.32 * Math.hypot((lo1 - lo2) * k, la1 - la2);
     };
     // nearest airport and sea port
-    const airs = inf.airports.map(a => [a[2], a[3]]),
+    const airs = inf.airports.filter(a => !a[6]).map(a => [a[2], a[3]]),
       ports = (inf.ports || []).map(p => [p[1], p[2]]),
       near = (j, P) => {
         let m = Infinity;

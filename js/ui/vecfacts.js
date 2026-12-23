@@ -1,7 +1,7 @@
 // Facts from the vectors: border records worth knowing, each one shown on the map when tapped; a five-question quiz
 // built from the same numbers; and a data check that finds slivers, crumbs and places where two coastlines disagree.
 // Every number is measured on this map's simplified borders, and says so.
-import { fmt, esc } from '../core/stats.js';
+import { fmt, esc, people } from '../core/stats.js';
 import { RAMPS, rampFor } from '../core/palette.js';
 
 export function createVecFacts(app) {
@@ -423,7 +423,7 @@ export function createVecFacts(app) {
         v: `${(TOTAL / 1e6).toFixed(2)} million km²`,
         d: `The official figure is ${fmt(3287263)} km²; this map comes within ${Math.abs((TOTAL / 3287263) * 100 - 100).toFixed(1)}%, counting all land inside the official outline.`,
         go: () => {
-          mark({ lines: [lines(D.border, '#bf4a26')] });
+          mark({ lines: [lines(D.border, '#c2185b')] });
           ALL();
         },
       },
@@ -432,7 +432,7 @@ export function createVecFacts(app) {
         v: `${ctr[1].toFixed(1)}°N ${ctr[0].toFixed(1)}°E`,
         d: 'The balance point of the official outline (its centroid), just west of Jabalpur in Madhya Pradesh.',
         go: () => {
-          mark({ pts: [ctr], text: [[...ctr, 'Centre of India', '#bf4a26']] });
+          mark({ pts: [ctr], text: [[...ctr, 'Centre of India', '#c2185b']] });
           fitPts([ctr], 4);
         },
       },
@@ -550,16 +550,16 @@ export function createVecFacts(app) {
           mark({
             paths: [
               { rings: [sunriseLine(sunE.rise)], color: '#d9822b' },
-              { rings: [sunriseLine(sunW.rise)], color: '#bf4a26', dash: [8, 5] },
+              { rings: [sunriseLine(sunW.rise)], color: '#c2185b', dash: [8, 5] },
             ],
             pts: [f.ext.E, f.ext.W],
             text: [
               [...f.ext.E, `sunrise ${hm(sunE.rise)}`, '#b46a1e'],
-              [...f.ext.W, `sunrise ${hm(sunW.rise)}`, '#bf4a26'],
+              [...f.ext.W, `sunrise ${hm(sunW.rise)}`, '#c2185b'],
             ],
             legend: [
               ['#d9822b', 'Where the sun rises first'],
-              ['#bf4a26', 'Where it rises last', 'dash'],
+              ['#c2185b', 'Where it rises last', 'dash'],
             ],
           });
           I.fitBounds(66, 6.5, 99, 37.2);
@@ -649,7 +649,7 @@ export function createVecFacts(app) {
     ['Thimphu', 89.64, 27.47],
     ['Dhaka', 90.41, 23.81],
   ];
-  const PAL = ['#bf4a26', '#2a64a8', '#2e7d4f', '#8a4f9e', '#b07408', '#0a95a0', '#c2185b']; // checked for colour-blind separation and contrast on the paper
+  const PAL = ['#c2185b', '#2a64a8', '#2e7d4f', '#6a4fc9', '#d17d05', '#0a949c', '#8a3a2a']; // checked for colour-blind separation and contrast on the paper
   const RIV = {
     Brahmaputra: ['Yarlung Tsangpo', 'Siang', 'Brahmaputra'],
     Indus: ['Indus'],
@@ -811,7 +811,7 @@ export function createVecFacts(app) {
                 .join(', ')}. Measured to the land borders only, not the coast.`,
               go: () => {
                 mark({
-                  polys: [{ polys: polys('nb50', i => nb.hit[i] === 1), fill: 'rgba(138,79,158,.30)', stroke: '#8a4f9e', w: 0.8 }],
+                  polys: [{ polys: polys('nb50', i => nb.hit[i] === 1), fill: 'rgba(138,79,158,.30)', stroke: '#6a4fc9', w: 0.8 }],
                   legend: [['rgba(138,79,158,.5)', 'Within 50 km of a land border', 'area']],
                 });
                 ALL();
@@ -826,12 +826,12 @@ export function createVecFacts(app) {
         go: () => {
           mark({
             polys: [
-              { polys: cl.Pakistan.polys, fill: 'rgba(191,74,38,.30)', clip: false },
+              { polys: cl.Pakistan.polys, fill: 'rgba(194,24,91,.30)', clip: false },
               { polys: cl.China.polys, fill: 'rgba(201,132,20,.32)', clip: false },
             ],
             paths: [{ rings: D.defacto.map(l => l[1]), color: '#9a2e18', w: 1.8, dash: [7, 5] }],
             legend: [
-              ['rgba(191,74,38,.5)', 'Administered by Pakistan', 'area'],
+              ['rgba(194,24,91,.5)', 'Administered by Pakistan', 'area'],
               ['rgba(201,132,20,.55)', 'Administered by China', 'area'],
               ['#9a2e18', 'Line of Control / Line of Actual Control', 'dash'],
             ],
@@ -848,12 +848,12 @@ export function createVecFacts(app) {
             paths: [
               ['Myanmar', '#1d4e89'],
               ['Indonesia', '#2e7d4f'],
-              ['mainland', '#bf4a26'],
+              ['mainland', '#c2185b'],
             ].map(([k, c]) => ({ rings: [[isl[k].a, isl[k].b]], color: c, w: 2.2, dash: [6, 4] })),
             text: [
               ['Myanmar', '#1d4e89'],
               ['Indonesia', '#2e7d4f'],
-              ['mainland', '#bf4a26'],
+              ['mainland', '#c2185b'],
             ].map(([k, c]) => [...isl[k].b, `${k === 'mainland' ? 'mainland India' : k} ${fmt(isl[k].km)} km`, c]),
           });
           I.fitBounds(87, 5.2, 98.5, 22.5);
@@ -1010,7 +1010,7 @@ export function createVecFacts(app) {
               [dn[0], '2020'],
             ]
               .filter(([n]) => sp(n))
-              .map(([n, y]) => [...sp(n), y, '#bf4a26']),
+              .map(([n, y]) => [...sp(n), y, '#c2185b']),
           });
           ALL();
         },
@@ -1024,9 +1024,9 @@ export function createVecFacts(app) {
           .join('; ')}. Coastal and old trading cities often became capitals.`,
         go: () => {
           mark({
-            paths: caps.slice(0, 3).map(x => ({ rings: [[[x.c[1], x.c[2]], x.m]], color: '#bf4a26', w: 2, dash: [6, 4] })),
+            paths: caps.slice(0, 3).map(x => ({ rings: [[[x.c[1], x.c[2]], x.m]], color: '#c2185b', w: 2, dash: [6, 4] })),
             pts: caps.slice(0, 3).flatMap(x => [[x.c[1], x.c[2]], x.m]),
-            text: caps.slice(0, 3).map(x => [x.c[1], x.c[2], x.c[0], '#bf4a26']),
+            text: caps.slice(0, 3).map(x => [x.c[1], x.c[2], x.c[0], '#c2185b']),
           });
           I.fitBounds(70, 8, 90, 26);
         },
@@ -1050,17 +1050,17 @@ export function createVecFacts(app) {
         go: () => {
           mark({
             paths: [
-              { rings: [[agt, kol]], color: '#8a4f9e', w: 2.2, dash: [6, 4] },
-              { rings: [[agt, sil, kol]], color: '#bf4a26', w: 2.6 },
+              { rings: [[agt, kol]], color: '#6a4fc9', w: 2.2, dash: [6, 4] },
+              { rings: [[agt, sil, kol]], color: '#c2185b', w: 2.6 },
             ],
             pts: [agt, kol, sil],
             text: [
-              [...agt, 'Agartala', '#bf4a26'],
-              [...kol, 'Kolkata', '#bf4a26'],
+              [...agt, 'Agartala', '#c2185b'],
+              [...kol, 'Kolkata', '#c2185b'],
             ],
             legend: [
-              ['#8a4f9e', 'Straight across Bangladesh', 'dash'],
-              ['#bf4a26', 'Through the Siliguri corridor'],
+              ['#6a4fc9', 'Straight across Bangladesh', 'dash'],
+              ['#c2185b', 'Through the Siliguri corridor'],
             ],
           });
           I.fitBounds(85.5, 21, 93.5, 27.6);
@@ -1073,17 +1073,17 @@ export function createVecFacts(app) {
         go: () => {
           mark({
             paths: [
-              ...ab.map(x => ({ rings: [[del, [x.c[1], x.c[2]]]], color: '#8a4f9e', w: 2 })),
-              { rings: [[del, [80.27, 13.08]]], color: '#bf4a26', w: 2, dash: [6, 4] },
+              ...ab.map(x => ({ rings: [[del, [x.c[1], x.c[2]]]], color: '#6a4fc9', w: 2 })),
+              { rings: [[del, [80.27, 13.08]]], color: '#c2185b', w: 2, dash: [6, 4] },
             ],
             pts: [del, ...ab.map(x => [x.c[1], x.c[2]])],
             text: [
               ...ab.map(x => [x.c[1], x.c[2], `${x.c[0]} ${km(x.d)} km`, '#6e3b80']),
-              [80.27, 13.08, `Chennai ${km(che)} km`, '#bf4a26'],
+              [80.27, 13.08, `Chennai ${km(che)} km`, '#c2185b'],
             ],
             legend: [
-              ['#8a4f9e', 'Neighbours’ capitals'],
-              ['#bf4a26', 'Chennai', 'dash'],
+              ['#6a4fc9', 'Neighbours’ capitals'],
+              ['#c2185b', 'Chennai', 'dash'],
             ],
           });
           I.fitBounds(67, 12, 92, 36);
@@ -1097,11 +1097,11 @@ export function createVecFacts(app) {
           mark({
             paths: uniq.map((x, k) => ({
               rings: [[del, [x.c[1], x.c[2]]]],
-              color: k === 0 ? '#bf4a26' : 'rgba(29,78,137,.45)',
+              color: k === 0 ? '#c2185b' : 'rgba(29,78,137,.45)',
               w: k === 0 ? 2.4 : 1,
             })),
             pts: uniq.map(x => [x.c[1], x.c[2]]),
-            text: [[uniq[0].c[1], uniq[0].c[2], uniq[0].c[0].split(' (')[0], '#bf4a26']],
+            text: [[uniq[0].c[1], uniq[0].c[2], uniq[0].c[0].split(' (')[0], '#c2185b']],
           });
           ALL();
         },
@@ -1227,8 +1227,8 @@ export function createVecFacts(app) {
       [1960, '1960s', '#c08414'],
       [1970, '1970s', '#2e7d4f'],
       [1980, '1980s', '#1d4e89'],
-      [2000, '2000', '#8a4f9e'],
-      [2010, '2014', '#bf4a26'],
+      [2000, '2000', '#6a4fc9'],
+      [2010, '2014', '#c2185b'],
     ],
     eraOf = y => [...ERA].reverse().find(e => y >= e[0]);
   function timelineFact() {
@@ -1282,15 +1282,16 @@ export function createVecFacts(app) {
       ar = new Map(ids.map(id => [id, area(id)])),
       byA = [...ids].sort((a, b) => ar.get(b) - ar.get(a)),
       mean = id => (A[id] ? S[id] / A[id] : 0),
-      byH = [...ids].sort((a, b) => mean(b) - mean(a));
+      byH = [...ids].sort((a, b) => (A[b] ? mean(b) : -1) - (A[a] ? mean(a) : -1));
     return (SS = {
       get: id => ({
         area: ar.get(id),
         rankA: byA.indexOf(id) + 1,
-        mean: mean(id),
+        // islands smaller than one square of the height grid have no height figure
+        mean: A[id] ? mean(id) : NaN,
         rankH: byH.indexOf(id) + 1,
-        max: MX[id],
-        low300: L3[id] / (A[id] || 1),
+        max: A[id] ? MX[id] : NaN,
+        low300: A[id] ? L3[id] / A[id] : NaN,
         fa: FA[id],
         fb: FB[id],
         cells: A[id],
@@ -1320,7 +1321,7 @@ export function createVecFacts(app) {
         fmt: v => fmt(v < 1000 ? Math.round(v) : Math.round(v / 100) * 100) + ' km²',
         log: true,
       },
-      mean: { label: 'Average height', get: id => S(id).mean, fmt: v => fmt(Math.round(v)) + ' m' },
+      mean: { label: 'Average height', get: id => S(id).mean || 0, fmt: v => fmt(Math.round(v)) + ' m' },
       low300: { label: 'Land below 300 m', get: id => S(id).low300 * 100, fmt: v => Math.round(v) + '%' },
       coast: { label: 'Coastline', get: id => fcOf(id)?.coast || 0, fmt: v => fmt(Math.round(v / 10) * 10) + ' km' },
       border: { label: 'Border all round', get: id => fcOf(id)?.total || 0, fmt: v => fmt(Math.round(v / 10) * 10) + ' km', log: true },
@@ -1330,7 +1331,7 @@ export function createVecFacts(app) {
             pop: {
               label: 'People (2011)',
               get: id => CEN.s.get(id)?.pop || 0,
-              fmt: v => (v >= 1e6 ? (v / 1e6).toFixed(1) + ' million' : fmt(Math.round(v / 1000) * 1000)),
+              fmt: people,
               log: true,
             },
             density: {
@@ -1411,7 +1412,7 @@ export function createVecFacts(app) {
             paths: [{ rings: [r.pts], color: '#2f78a8', w: 3 }],
             pts: [r.pts[0], r.pts.at(-1)],
             text: [
-              [lo, la, name, '#bf4a26'],
+              [lo, la, name, '#c2185b'],
               [...r.pts.at(-1), r.sea, '#1d4e89'],
             ],
             legend: [['#2f78a8', 'The raindrop’s way']],
@@ -1451,15 +1452,6 @@ export function createVecFacts(app) {
         go: g2.go,
       },
       { h: 'Where the rivers spread out', ...byId('the-great-flood-plains') },
-      {
-        h: 'Water on the move',
-        d: 'Every dot is water on its way downstream. Turn this off any time under Map style → Fine-tune → Flowing rivers.',
-        go: () => {
-          I.setMarks(null);
-          I.setLayer('flow', true);
-          I.home();
-        },
-      },
     ];
   }
   let storyObs = null;
@@ -1577,7 +1569,7 @@ export function createVecFacts(app) {
       spikes: [...CEN.d]
         .filter(([id]) => X.districts[id - 1]?.[2])
         .map(([id, r]) => [X.districts[id - 1][2], X.districts[id - 1][3], 6 + (84 * r.pop) / mx]),
-      legend: [['rgba(191,74,38,.6)', 'Spike height: people in each district, 2011']],
+      legend: [['rgba(194,24,91,.6)', 'Spike height: people in each district, 2011']],
     });
     ALL();
   }
@@ -1676,8 +1668,7 @@ export function createVecFacts(app) {
       .sort((a, b) => b.den - a.den);
     const sx = [...C.d].map(([id, r]) => ({ id, v: RATE.sex(r) })).sort((a, b) => a.v - b.v),
       gp = [...C.d].map(([id, r]) => ({ id, v: RATE.gap(r) })).sort((a, b) => b.v - a.v);
-    const bil = (A.pop / 1e9).toFixed(2),
-      nm = x => `${dName(x.id)} (${dState(x.id)})`;
+    const nm = x => `${dName(x.id)} (${dState(x.id)})`;
     return [
       { h: 'People (Census 2011)' },
       {
@@ -1688,7 +1679,7 @@ export function createVecFacts(app) {
             A.pop,
           ),
         )}%`,
-        d: `Of ${bil} billion people counted in 2011, ${top4.map(([k, r]) => `${D.names[k - 1]} ${Math.round(pc(r.pop, A.pop))}%`).join(', ')}. Each spike is one district. The next census counts people in February 2027.`,
+        d: `Of ${people(A.pop)} people counted in 2011, ${top4.map(([k, r]) => `${D.names[k - 1]} ${Math.round(pc(r.pop, A.pop))}%`).join(', ')}. Each spike is one district. The next census counts people in February 2027.`,
         go: spikes,
       },
       {
@@ -1837,9 +1828,7 @@ export function createVecFacts(app) {
           [
             'Sea-rise slider',
             () => {
-              tab = 'tools';
-              tool = 'sea';
-              render().then(() => drawSea());
+              openTool('rise');
             },
           ],
         ],
@@ -1900,7 +1889,7 @@ export function createVecFacts(app) {
       dry = new Set();
     for (let i = 0; i < W * H; i++) {
       if (!india(i)) continue;
-      if (D.F[i] < lv) {
+      if (lv && D.F[i] < lv) {
         const t = Math.min(1, (lv - Math.max(0, D.E[i])) / 2500),
           k = i * 4;
         px[k] = shallow.r + (deep.r - shallow.r) * t;
@@ -1926,7 +1915,7 @@ export function createVecFacts(app) {
       pc = (r.a / TOTAL) * 100,
       last = r.dry.length <= 4 ? r.dry.map(id => D.names[id - 1]).join(', ') : '';
     return `<label class="tlbl" for="riseR">The sea rises by <b>${fmt(riseLv)} m</b></label><input type="range" id="riseR" min="0" max="1000" step="1" value="${Math.round(Math.sqrt(riseLv / 7000) * 1000)}" aria-valuetext="${fmt(riseLv)} metres"><div class="row"><button class="pill dark" id="riseGo">${riseRaf ? 'Pause' : '▶ Play'}</button><button class="pill" id="riseReset">Back to 0</button></div>
-      <p class="big2">${pc < 1 ? pc.toFixed(1) : Math.round(pc)}% under water</p><p class="note">${fmt(Math.round(r.a / 1000) * 1000)} km² of India.${last ? ` Still above water: ${esc(last)}.` : ''} Water only reaches land connected to the sea, so closed basins stay dry until it spills over. Heights come in 28 m steps.</p>`;
+      ${riseLv ? `<p class="big2">${pc < 1 ? pc.toFixed(1) : Math.round(pc)}% under water</p>` : '<p class="big2">Today’s coast</p>'}<p class="note">${riseLv ? '' : 'Drag the slider or press Play. '}${riseLv ? `${fmt(Math.round(r.a / 1000) * 1000)} km² of India.` : ''}${last ? ` Still above water: ${esc(last)}.` : ''} Water only reaches land connected to the sea, so closed basins stay dry until it spills over. Heights come in 28 m steps.</p>`;
   }
   function bindRise() {
     const r = $('riseR'),
@@ -2027,7 +2016,7 @@ export function createVecFacts(app) {
           .join('')}
         ${[0, 25, 50, 75, 100].map(v => `<text x="${x(v)}" y="${Hc - m.b + 14}" text-anchor="middle">${v}%</text>`).join('')}<text x="${(m.l + Wc - m.r) / 2}" y="${Hc - 3}" text-anchor="middle" class="ax">share of the land higher than this</text>
         <text x="4" y="${m.t + 2}" class="ax" transform="rotate(-90 4 ${m.t + 2})" text-anchor="end">metres</text>
-        <path d="${ln(thin(A))}" fill="none" stroke="#bf4a26" stroke-width="2"/>${B ? `<path d="${ln(thin(B))}" fill="none" stroke="#2a64a8" stroke-width="2"/>` : ''}
+        <path d="${ln(thin(A))}" fill="none" stroke="#c2185b" stroke-width="2"/>${B ? `<path d="${ln(thin(B))}" fill="none" stroke="#2a64a8" stroke-width="2"/>` : ''}
         <line id="cvX" class="xh" y1="${m.t}" y2="${Hc - m.b}" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${Wc - m.l - m.r}" height="${Hc - m.t - m.b}" fill="transparent" id="cvHit"/></svg>
       <p class="note" id="cvRead">${esc(nA)}: half the land is above ${fmt(Math.round(d3.quantile(A.map(d => d[1]).reverse(), 0.5) / 10) * 10)} m${B ? `; ${esc(nB)}: above ${fmt(Math.round(d3.quantile(B.map(d => d[1]).reverse(), 0.5) / 10) * 10)} m` : ''}. Move along the curve to read it. Heights are 9 km averages.</p>`;
   }
@@ -2071,8 +2060,8 @@ export function createVecFacts(app) {
     I.setMarks({
       polys: ids.map(id => ({
         polys: stPoly(D.names[id - 1]),
-        fill: id === curveSel[0] ? 'rgba(191,74,38,.2)' : 'rgba(42,100,168,.2)',
-        stroke: id === curveSel[0] ? '#bf4a26' : '#2a64a8',
+        fill: id === curveSel[0] ? 'rgba(194,24,91,.2)' : 'rgba(42,100,168,.2)',
+        stroke: id === curveSel[0] ? '#c2185b' : '#2a64a8',
         w: 2,
       })),
     });
@@ -2111,7 +2100,7 @@ export function createVecFacts(app) {
     const f = I.feat[0].get(id),
       g = f?.geometry,
       rings = !g ? [] : g.type === 'Polygon' ? g.coordinates : g.coordinates.flat();
-    return `<svg class="loc" viewBox="-.5 -.5 ${(w + 1).toFixed(1)} ${(h + 1).toFixed(1)}" aria-hidden="true"><path d="${locD}" fill="#ece5d6" stroke="#8a7d6c" stroke-width=".35"/><path d="${path(rings, 2)}" fill="#bf4a26" stroke="#bf4a26" stroke-width=".3"/></svg>`;
+    return `<svg class="loc" viewBox="-.5 -.5 ${(w + 1).toFixed(1)} ${(h + 1).toFixed(1)}" aria-hidden="true"><path d="${locD}" fill="#ece5d6" stroke="#8a7d6c" stroke-width=".35"/><path d="${path(rings, 2)}" fill="#c2185b" stroke="#c2185b" stroke-width=".3"/></svg>`;
   }
   function hereHTML(pt) {
     const [lo, la] = pt,
@@ -2138,7 +2127,7 @@ export function createVecFacts(app) {
     return `<div class="here"><p class="sub">Where you tapped <small>${la.toFixed(2)}°N ${lo.toFixed(2)}°E</small></p><dl>${rows.join('')}</dl></div>`;
   }
   // People tab: 2011 Census figures with ranks (states among 36; districts in their state and in India)
-  const PEOPLE = [['People', r => r.pop, v => (v >= 1e6 ? (v / 1e6).toFixed(v < 1e7 ? 2 : 1) + ' million' : fmt(Math.round(v / 1000) * 1000))], ['People per km²', (r, a) => r.pop / a, v => fmt(Math.round(v))],
+  const PEOPLE = [['People', r => r.pop, people], ['People per km²', (r, a) => r.pop / a, v => fmt(Math.round(v))],
     ['Can read and write (all ages)', r => (r.literate / r.pop) * 100, v => v.toFixed(0) + '%'], ['Women per 1,000 men', r => (r.female / r.male) * 1000, v => String(Math.round(v))],
     ['Homes with electric light', r => r.elec, v => v.toFixed(0) + '%'], ['Homes with a toilet', r => r.toilet, v => v.toFixed(0) + '%'], ['Cooking gas (LPG)', r => r.lpg, v => v.toFixed(0) + '%'], ['Tap water', r => r.tap, v => v.toFixed(0) + '%'], ['Any phone', r => r.phone, v => v.toFixed(0) + '%']];
   const rankCache = new Map();
@@ -2155,7 +2144,7 @@ export function createVecFacts(app) {
     if (!f) return '';
     const T = (X.towns || []).filter(t => d3.geoContains(f, [t[1], t[2]])).sort((a, b) => b[3] - a[3]);
     if (!T.length) return '';
-    const pp = v => (v >= 1e6 ? (v / 1e6).toFixed(1) + ' m' : fmt(Math.round(v / 1000)) + 'k');
+    const pp = people;
     return `<dl><dt>Cities in it</dt><dd>${T.slice(0, 4)
       .map(t => `${esc(t[0])} <small>${pp(t[3])}</small>`)
       .join(', ')}${T.length > 4 ? ` <small>and ${T.length - 4} more</small>` : ''}</dd></dl>`;
@@ -2186,7 +2175,7 @@ export function createVecFacts(app) {
     I.setMarksKeep?.({
       title: `${me[0]} and its neighbours: people per km²`,
       choro: { lay: 1, vals: [...dens].map(([k, v]) => [k, col(v)]) },
-      text: [id, ...nbIds].filter(k => dens.has(k)).map(k => [X.districts[k - 1][2], X.districts[k - 1][3], lab(k), k === id ? '#7a2a17' : '#25211c']),
+      text: [id, ...nbIds].filter(k => dens.has(k)).map(k => [X.districts[k - 1][2], X.districts[k - 1][3], lab(k), k === id ? '#7a2a17' : '#2a1a21']),
       legend: RAMP.map((c, i) => [c, i === 0 ? 'under 200 per km²' : i === 4 ? '2,000 or more' : `${fmt(BIN[i - 1])}–${fmt(BIN[i])}`, 'area']),
     });
     const xs = [id, ...nbIds].map(k => X.districts[k - 1]);
@@ -2211,14 +2200,20 @@ export function createVecFacts(app) {
     });
     I.announce?.(`${D.names[id - 1]}: districts shaded by people per km²`);
   }
+  const ICO = {
+      focus: 'M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+      crowd: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M16 11a2.5 2.5 0 1 0 0-5M17 14c2.5.3 4.5 2 4.5 5',
+      share: 'M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6',
+    },
+    ico = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
   // Summary: the three numbers people ask first, then one line per topic that opens its tab
   function summaryHTML(sel, F, s, nm, st, pt) {
     const r = v => fmt(Math.round(v / 100) * 100),
-      r5 = v => fmt(Math.round(v / 5) * 5),
+      r5 = v => fmt(v < 5 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5),
       ec = st && app.econ?.ready() ? app.econ.stat(nm) : null,
       cr = CEN ? (sel.lay ? CEN.d : CEN.s).get(sel.id) : null;
     if (!CEN) loadCensus().then(() => I.selected?.()?.id === sel.id && I.select(sel));
-    const ppl = v => (v >= 1e7 ? (v / 1e6).toFixed(v < 1e8 ? 1 : 0) + ' m' : v >= 1e6 ? (v / 1e6).toFixed(2) + ' m' : fmt(Math.round(v / 1000)) + 'k'),
+    const ppl = people,
       rk = k => {
         const all = ranksOf(sel.lay, k),
           i = all.findIndex(q => q[0] === sel.id) + 1;
@@ -2242,26 +2237,26 @@ export function createVecFacts(app) {
           inS = ranksOf(1, 2).filter(q => X.districts[q[0] - 1]?.[1] === sid);
         return [inS.findIndex(q => q[0] === sel.id) + 1, inS.length];
       })() : null;
-      lines.push(line('people', 'People', st ? `${rp ? `${ord(rp[0])} most of ${rp[1]} · ` : ''}${fmt(Math.round(dens))} per km²${rl ? ` · ${ord(rl[0])} for reading` : ''}` : `${rl ? `${ord(rli[0])} of ${rli[1]} in its state for reading · ${ord(rl[0])} of ${rl[1]} in India` : 'Census 2011'}`));
+      lines.push(line('people', 'People', st ? `${rp ? `${ord(rp[0])} most people · ` : ''}${fmt(Math.round(dens))} per km²${rl ? ` · ${ord(rl[0])} for reading` : ''}` : `${rl ? `${ord(rli[0])} of ${rli[1]} in its state for reading · ${ord(rl[0])} of ${rl[1]} in India` : 'Census 2011'}`));
     }
     if (ec) {
       const rp = app.econ.rank('epc', nm);
       lines.push(line('money', 'Money', `${ord(rp[0])} of ${rp[1]} per person · ${Math.round(ec.svc)}% from services${Number.isFinite(ec.gp5) ? ` · growing ${ec.gp5.toFixed(1)}% a year` : ''}`));
     }
-    if (st) lines.push(line('land', 'Land & water', `${fmt(Math.round(s.mean))} m average height · ${ord(s.rankA)} largest · ${s.seas[0] ? `${Math.round(s.seas[0][1] * 100)}% drains to the ${esc(s.seas[0][0])}` : ''}`));
+    if (st) lines.push(line('land', 'Land & water', `${Number.isFinite(s.mean) ? `${fmt(Math.round(s.mean))} m average height · ` : ''}${ord(s.rankA)} largest · ${s.seas[0] ? `${Math.round(s.seas[0][1] * 100)}% drains to the ${esc(s.seas[0][0])}` : ''}`));
     const ab = st ? abroadKm(nm) : F.outside;
     lines.push(line('borders', 'Borders', `${F.share.length} ${F.share.length === 1 ? 'neighbour' : 'neighbours'}${F.coast > 1 ? ` · ${r5(F.coast)} km of coast` : ''}${ab > 1 ? ` · ${r5(ab)} km with other countries` : ''}`));
     return `<div class="kpis sumk">${kpis}</div><div class="sumls">${lines.join('')}</div>${st ? '' : citiesIn(sel.id)}${pt ? hereHTML(pt) : ''}
       <p class="cconc" id="cConc" hidden></p>${st && I.spot() === sel.id ? app.regions?.spotHTML(sel.id) || '' : ''}
       <div class="row acts2"><button class="pill dark" id="${st ? 'iCmp' : 'iDCmp'}">Compare</button><button class="pill" id="i3d">See in 3D</button></div>
-      <p class="actl">${st ? `<button class="link" id="iSpot">${I.spot() === sel.id ? 'End spotlight' : 'Spotlight'}</button> · ` : ''}<button class="link" id="iDens">${st ? 'Districts by crowding' : 'Crowding around'}</button> · <button class="link" id="iLink">Copy link</button><button id="iGeo" hidden>Save GeoJSON</button></p>`;
+      <div class="acts3">${st ? `<button class="act" id="iSpot">${ico('focus')}${I.spot() === sel.id ? 'Show all' : 'Focus'}</button>` : ''}<button class="act" id="iDens">${ico('crowd')}Crowding</button><button class="act" id="iLink">${ico('share')}Share</button></div>`;
   }
   function placeCard(sel, F) {
     const pt = sel.pt;
     if (!F)
       return `<p class="where">${pt && geo.isO(geo.cellAt(...pt)) ? 'Sea' : 'Outside India’s official outline'}</p><h3>This spot</h3>${pt ? hereHTML(pt) : ''}`;
     const nm = F.f.properties.n,
-      r5 = v => fmt(Math.round(v / 5) * 5),
+      r5 = v => fmt(v < 5 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5),
       st = !sel.lay,
       s = st ? stateStats().get(sel.id) : null,
       cap = st ? CAP[nm] : null,
@@ -2273,7 +2268,7 @@ export function createVecFacts(app) {
           ['overview', 'Summary'],
           ['people', 'People'],
           ['money', 'Money'],
-          ['land', 'Land & water'],
+          ['land', 'Land'],
           ['borders', 'Borders'],
         ]
       : [
@@ -2298,8 +2293,8 @@ export function createVecFacts(app) {
         st
           ? sec(
               'land',
-              `<dl><dt>Average height</dt><dd>${fmt(Math.round(s.mean))} m <small>(${ord(s.rankH)} of ${stateStats().n})</small></dd><dt>Highest ground</dt><dd>${fmt(Math.round(s.max / 10) * 10)} m <small>(9 km average)</small></dd><dt>Below 300 m</dt><dd>${pc(s.low300)}%</dd>
-        <dt>If the sea rose 10 m</dt><dd>${s.fb < 50 ? 'almost none' : `${r(s.fa)}–${r(s.fb)} km² <small>(${pc(s.fa / s.cells)}–${pc(s.fb / s.cells)}%)</small>`}</dd></dl><p class="note">Heights come in 28 m steps, so sea-level answers are ranges.</p>
+              `<dl>${Number.isFinite(s.max) ? `<dt>Average height</dt><dd>${fmt(Math.round(s.mean))} m <small>(${ord(s.rankH)} of ${stateStats().n})</small></dd><dt>Highest ground</dt><dd>${fmt(Math.round(s.max / 10) * 10)} m <small>(9 km average)</small></dd><dt>Below 300 m</dt><dd>${pc(s.low300)}%</dd>
+        <dt>If the sea rose 10 m</dt><dd>${s.fb < 50 ? 'almost none' : `${r(s.fa)}–${r(s.fb)} km² <small>(${pc(s.fa / s.cells)}–${pc(s.fb / s.cells)}%)</small>`}</dd>` : ''}</dl><p class="note">${Number.isFinite(s.max) ? 'Heights come in 28 m steps, so sea-level answers are ranges.' : 'These islands are too small for this map’s height data. They stand only a few metres above the sea.'}</p>
         <p class="sub">Where the rain goes</p><dl>${s.seas.map(([n, v]) => `<dt>Rain to ${esc(n)}</dt><dd>${Math.round(v * 100)}%</dd>`).join('')}${s.basins.length ? `<dt>River families</dt><dd>${s.basins.map(([b, v]) => `${esc(b)} ${Math.round(v * 100)}%`).join(', ')}</dd>` : ''}${F.coast > 1 ? `<dt>Coast</dt><dd>${r5(F.coast)} km</dd>` : ''}</dl><p class="note">Shares are of the state’s land, not of the amount of rain.</p>`,
             )
           : ''
@@ -2333,7 +2328,7 @@ export function createVecFacts(app) {
       ($('hereRings').onclick = () => {
         const [lo, la] = sel.pt,
           KM = [100, 250, 500, 1000],
-          col = ['#bf4a26', '#b07408', '#2e7d4f', '#2a64a8'];
+          col = ['#c2185b', '#d17d05', '#2e7d4f', '#2a64a8'];
         I.setMarksKeep({
           circles: KM.map((k, i) => ({ lo, la, km: k, fill: 'none', stroke: col[i] })),
           pts: [[lo, la]],
@@ -2352,8 +2347,8 @@ export function createVecFacts(app) {
         if (!el) return;
         const it = app.compare.parts().item(sel.lay ? 'd:' + sel.id : sel.id),
           c = it ? app.city.concentration(it) : NaN;
-        if (!Number.isFinite(c)) return;
-        el.innerHTML = `<b>${Math.round(c)}%</b> of the people live on the most crowded tenth of the land <small>(10% if spread evenly; estimated from districts, towns and built-up land)</small>`;
+        if (!Number.isFinite(c) || c < 13) return; // close to 10% means spread evenly: nothing to say
+        el.innerHTML = `<b>${Math.round(c)}%</b> of the people live on the most crowded tenth of the land <small>(an estimate; it would be 10% if people were spread evenly)</small>`;
         el.hidden = false;
       };
       if (app.city.ready()) fill();
@@ -2364,9 +2359,6 @@ export function createVecFacts(app) {
     $('iZoom') && ($('iZoom').onclick = () => I.zoomFeat(F.f));
     $('iCmp') && ($('iCmp').onclick = () => compareWith(sel.id));
     $('iLink') && ($('iLink').onclick = () => app.share?.copy(sel.lay ? { dist: sel.id } : { state: sel.id }, $('iLink')));
-    $('iGeo') &&
-      ($('iGeo').onclick = () =>
-        I.save(JSON.stringify(F.f), F.f.properties.n.replace(/[^\w]+/g, '-') + '.geojson', 'application/geo+json'));
   }
 
   // compare two states: numbers side by side, both drawn on the map
@@ -2384,6 +2376,8 @@ export function createVecFacts(app) {
     tool = 'compare';
     isOpen = true;
     I.deselect?.();
+    panel.hidden = false; // before the map moves, so it fits the places beside the panel
+    app.layoutChanged?.();
     drawCompare();
     render();
   }
@@ -2540,70 +2534,19 @@ export function createVecFacts(app) {
     seaLv = 10,
     sizeId = 0,
     out = '';
-  // [key, name, hint, group]; keys in OPEN open their own page or view instead of drawing on the map
-  const TOOLS = [
-    ['trip', 'Distance and climb', 'Tap two places on the map', 'Measure'],
-    ['curve', 'Height curve', 'India or two states', 'Measure'],
-    ['rise', 'Sea level', 'Raise it, or press play', 'What if'],
-    ['3d', 'See in 3D', 'The selected state, or India', 'See it differently'],
-    ['truesize', 'True size', 'Drag a state over the world', 'See it differently'],
-    ['matrix', 'India matrix', 'Many small maps: homes, people, economy', 'See it differently'],
-    ['uts', 'Islands and UTs', 'Every Union Territory and island, side by side', 'See it differently'],
-    ['hex', 'Hex tiles', 'Every state the same size', 'See it differently'],
-    ['circles', 'Circles', 'Sized by people or other numbers', 'See it differently'],
-    ['sketch', 'Sketch', 'Hand-drawn, no two neighbours alike', 'See it differently'],
-    ['ridge', 'Ridgelines', 'Height as lines across India', 'See it differently'],
-    ['prisms', '3D blocks', 'States raised by a number', 'See it differently'],
-    ['poster', 'Make a poster', 'PDF, SVG or PNG to print', 'Make'],
-    ['saveview', 'Save this view', 'A picture with title and key', 'Make'],
-  ];
-  const OPEN = {
-    '3d': () => {
-      const s = I.selected?.();
-      app.alt.show('relief', true, s?.id ? (s.lay ? -s.id : s.id) : 0);
-    },
-    truesize: () => app.truesize?.open(),
-    matrix: () => app.matrix?.open('homes'),
-    uts: () => app.uts?.open('ut'),
-    hex: () => app.alt.show('hex'),
-    circles: () => app.alt.show('circles'),
-    sketch: () => app.alt.show('sketch'),
-    ridge: () => app.alt.show('ridge'),
-    prisms: () => app.alt.show('prisms'),
-    poster: () => $('iPoster').click(),
-    saveview: () => app.mapplus?.saveView(),
-  };
-  // the answer of the active tool sits right under its group; with none active, a hint at the end
-  const ICON = {
-    trip: 'M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 17h7a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h7',
-    curve: 'M3 20h18M4 17c4 0 4-10 8-10s3 6 8 7',
-    rise: 'M3 14c2 0 2-1.5 4.500-1.500S10 14 12 14s2.500-1.500 4.500-1.500S19 14 21 14M3 19c2 0 2-1.500 4.500-1.500S10 19 12 19s2.500-1.500 4.500-1.500S19 19 21 19M12 10V3m0 0L9 6m3-3 3 3',
-    '3d': 'M2.500 19 9 7l4 7 2.500-4L21.500 19ZM9 7l-1.500 6',
-    truesize: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
-    matrix: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-    uts: 'M7 11c2-1 4 0 4 2s-1 4-3 4-4-1-4-3 1-2 3-3ZM16 5c2 0 3 1 3 2s-1 3-2.500 3S14 9 14 7.500 15 5 16 5ZM18 16l1 1',
-    hex: 'M12 3l7 4v8l-7 4-7-4V7zM12 11v8M12 11l7-4M12 11 5 7',
-    circles: 'M9 16a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM17.500 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
-    sketch: 'M4 20l1-4L16 5l3 3L8 19l-4 1ZM14 7l3 3',
-    ridge: 'M3 9c4 0 4-4 7-4s3 4 11 4M3 14c5 0 5-4 9-4s4 4 9 4M3 19c4 0 6-3 9-3s5 3 9 3',
-    prisms: 'M5 20V12h4v8zM10 20V6h4v14zM15 20v-10h4v10z',
-    poster: 'M6 3h12v18H6zM9 15l2.500-4 2 2.500L15 11l1 4M9 18h6',
-    saveview: 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',
-  };
-  const icon = k => (ICON[k] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k].replace(/\.500/g, '.5')}"/></svg>` : '');
-  const toolsHTML = () => {
-    const gs = [...new Set(TOOLS.map(t => t[3]))],
-      at = TOOLS.find(t => t[0] === tool)?.[3] || gs[gs.length - 1],
-      out = `<div id="toolOut" aria-live="polite">${toolOut()}</div>`;
-    return gs
-      .map(
-        g =>
-          `<p class="poph tgh">${esc(g)}</p><div class="tools2">${TOOLS.filter(t => t[3] === g)
-            .map(([k, n, h]) => `<button class="tool" data-k="${k}"${OPEN[k] ? '' : ` aria-pressed="${tool === k}"`}>${icon(k)}<b>${n}</b><small>${h}</small></button>`)
-            .join('')}</div>${g === at ? out : ''}`,
-      )
-      .join('');
-  };
+  // each opens on its own from where it is useful: distance from the menu, the sea from Learn
+  const TOOL = { trip: ['Measure a distance', 'Tap two places on the map.'], rise: ['If the sea rose', ''] };
+  function openTool(k) {
+    I.deselect?.();
+    if (tab !== 'tools') stopTool();
+    tab = 'tools';
+    isOpen = true;
+    I.setMarks(null);
+    panel.hidden = false; // first, so the map fits itself into the space that is left
+    app.layoutChanged?.();
+    if (tool !== k) setTool(k);
+    else render();
+  }
   function toolOut() {
     if (tool === 'sea') {
       const lv = seaLv,
@@ -2626,12 +2569,11 @@ export function createVecFacts(app) {
     return (
       out ||
       (tool
-        ? `<p class="note">${TOOLS.find(t => t[0] === tool)[2]}.</p>`
-        : '<p class="note">Pick a tool. The answer is drawn on the map.</p>')
+        ? `<p class="note">${TOOL[tool]?.[1] || ''}</p>`
+        : '')
     );
   }
   function bindTools() {
-    info.querySelectorAll('.tool').forEach(b => (b.onclick = () => (OPEN[b.dataset.k] ? OPEN[b.dataset.k]() : setTool(b.dataset.k))));
     const sr = $('seaR');
     if (sr)
       sr.oninput = () => {
@@ -2730,11 +2672,11 @@ export function createVecFacts(app) {
       I.setMarks({
         paths: [
           { rings: [sunriseLine(A.rise)], color: '#d9822b' },
-          { rings: [sunriseLine(B.rise)], color: '#bf4a26', dash: [8, 5] },
+          { rings: [sunriseLine(B.rise)], color: '#c2185b', dash: [8, 5] },
         ],
         text: [
           [...a, `sunrise ${hm(A.rise)}`, '#b46a1e'],
-          [...b, `sunrise ${hm(B.rise)}`, '#bf4a26'],
+          [...b, `sunrise ${hm(B.rise)}`, '#c2185b'],
         ],
       });
       render();
@@ -2904,18 +2846,20 @@ export function createVecFacts(app) {
     const btn = (x, i, gg, cls = '') =>
       `<button class="fact${cls}" data-i="${i}" data-g="${esc(gg)}"${grp !== 'All' && grp !== gg ? ' hidden' : ''}><span>${esc(x.t)}</span><b>${esc(x.v)}</b><em class="fsub">${esc(subOf(x.d))}</em><small>${esc(x.d)}</small></button>`;
     const starts = groups.length > 2 ? START.map(id => items.findIndex(x => x.id === id)).filter(i => i >= 0) : [];
-    const startHTML = starts.length ? `<p class="fgroup fstart" data-g="__start"${grp !== 'All' ? ' hidden' : ''}>Start with these</p>${starts.map(i => btn(items[i], i, '__start', ' start')).join('')}` : '';
+    const startHTML = starts.length ? `<p class="fgroup fstart" data-g="__start"${grp !== 'All' ? ' hidden' : ''}>Start with these</p>${starts.map(i => btn(items[i], i, '__start', ' start')).join('')}<button class="fact start" data-g="__start" data-tool="rise"${grp !== 'All' ? ' hidden' : ''}><span>What if the sea rose?</span><b>Try it</b><em class="fsub">Raise the water and see what goes under</em></button>` : '';
     return (
       chips +
       `<div class="vfacts" data-grp="${esc(grp)}">${startHTML}${items.map((x, i) => (x.h ? ((g = x.h), `<p class="fgroup" data-g="${esc(g)}"${grp !== 'All' && grp !== g ? ' hidden' : ''}>${esc(x.h)}</p>`) : btn(x, i, g))).join('')}</div>`
     );
   }
   let items = [];
-  const ABOUT = `<p>An interactive atlas of India, drawn in vector from open data. Heights are averages over about 9 km, so numbers measured on the map are close estimates.</p><p class="lbl">Sources</p><ul class="src">
+  const ABOUT = `<p>An atlas of India, made from open data. Heights are averages over about 9 km, so numbers measured on the map are close estimates.</p><p class="lbl">Sources</p><ul class="src">
     <li>Heights: Mapzen terrain tiles, via the <a href="https://github.com/pvlib/pvlib-python" target="_blank" rel="noopener">pvlib</a> altitude grid (1/12°, in 28 m steps)</li>
     <li>Sea floor: <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener">ETOPO</a> global relief</li>
     <li>India’s outline, states and 2011 districts: Survey of India boundaries via <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">DataMeet</a></li>
     <li>Rivers, lakes, the comparison coast and who controls disputed ground: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a></li>
+    <li>Airports: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, those with scheduled flights</li>
+    <li>Income and growth: Reserve Bank of India, Handbook of Statistics 2025-26</li>
     <li>People and homes: <a href="https://censusindia.gov.in" target="_blank" rel="noopener">Census of India 2011</a> (district totals and household tables)</li>
     <li>Official border and coast lengths: Ministry of Home Affairs, and the 2025 coastline re-measurement</li></ul>
     <p class="note">Lengths and areas are measured on simplified lines along the curve of the Earth. Disputed areas follow the official outline; who controls them is shown as drawn by Natural Earth.</p>`;
@@ -2923,7 +2867,7 @@ export function createVecFacts(app) {
   const visible = () => [...info.querySelectorAll('.fact:not(.start)')].filter(b => !b.hidden);
   function pickFact(b) {
     const x = items[+b.dataset.i];
-    info.querySelectorAll('.fact').forEach(y => {
+    info.querySelectorAll('.fact:not([data-tool])').forEach(y => {
       y.classList.toggle('on', y === b);
       y.setAttribute('aria-expanded', y === b);
     });
@@ -2945,7 +2889,7 @@ export function createVecFacts(app) {
       bar.className = 'fsel';
       info.querySelector('.lhead').after(bar);
     }
-    bar.innerHTML = `<button class="pill" id="fBack">‹ All facts</button><button class="pill ib2" id="fPrev" aria-label="Previous fact"${k <= 0 ? ' disabled' : ''}>‹</button><span class="fpos">${k + 1} of ${vis.length}</span><button class="pill ib2" id="fNext" aria-label="Next fact"${k >= vis.length - 1 ? ' disabled' : ''}>›</button>${x.id ? '<button class="pill" id="fLink">Copy link</button>' : ''}`;
+    bar.innerHTML = `<button class="pill" id="fBack">‹ All facts</button><button class="pill ib2" id="fPrev" aria-label="Previous fact"${k <= 0 ? ' disabled' : ''}>‹</button><span class="fpos">${k + 1} of ${vis.length}</span><button class="pill ib2" id="fNext" aria-label="Next fact"${k >= vis.length - 1 ? ' disabled' : ''}>›</button>${x.id ? '<button class="pill" id="fLink">Share</button>' : ''}`;
     $('fBack').onclick = () => {
       info.classList.remove('mini');
       app.layoutChanged?.();
@@ -2991,14 +2935,15 @@ export function createVecFacts(app) {
     if (phone() && I.sel()) I.deselect();
     panel.hidden = false;
     info.classList.remove('mini');
-    app.onMode?.(tab === 'tools' ? 'tools' : tab === 'compare' ? 'compare' : tab === 'about' ? 'about' : 'learn');
+    app.onMode?.(tab === 'tools' ? (tool === 'rise' ? 'learn' : 'explore') : tab === 'around' ? 'around' : tab === 'compare' ? 'compare' : tab === 'about' ? 'about' : 'learn');
     const learn = tab === 'facts' || tab === 'quiz' || tab === 'story' || tab === 'issues' || tab === 'play' || tab === 'lens';
     if (tab !== 'lens') app.lens?.stop();
+    if (tab !== 'around') app.around?.stop();
     storyObs?.disconnect();
     const head = learn
       ? (() => { const grp = { facts: 'facts', issues: 'facts', story: 'story', lens: 'lens', play: 'play', quiz: 'play' }[tab], sub = it => `<div class="ftabs seg subseg" role="group" aria-label="Show">${it.map(([k, n]) => `<button data-t="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>`;
           return `<div class="lhead"><div class="ftabs seg" role="group" aria-label="Learn">${[['facts', 'Facts'], ['story', 'Story'], ['lens', 'Frontiers']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${grp === k}">${n}</button>`).join('')}</div></div>`; })()
-      : `<div class="lhead"><h2 class="ph">${tab === 'tools' ? 'Tools' : tab === 'compare' ? 'Compare' : 'About this map'}</h2></div>`;
+      : `<div class="lhead"><h2 class="ph">${tab === 'tools' ? TOOL[tool]?.[0] || '' : tab === 'compare' ? 'Compare' : 'About this map'}</h2></div>`;
     if (!F2) {
       info.innerHTML = head + '<p class="note">Loading…</p>';
       await Promise.all([loadF2(), app.sr.load(0), loadCensus()]);
@@ -3015,6 +2960,8 @@ export function createVecFacts(app) {
         info.querySelector('.fchips')?.remove();
         info.querySelector('.vfacts').outerHTML = card(items);
       }
+    } else if (tab === 'around') {
+      await app.around.mount(info);
     } else if (tab === 'lens') {
       info.innerHTML = head;
       app.lens.mount(info);
@@ -3036,14 +2983,10 @@ export function createVecFacts(app) {
       info.innerHTML = head + `<div id="toolOut" aria-live="polite">${toolOut()}</div>`;
       bindTools();
     } else if (tab === 'tools') {
-      if (tool === 'compare') {
-        tool = null;
-        I.setMarks(null);
-      }
       info.innerHTML =
         head +
-        toolsHTML() +
-        '<p class="note">Measured on this map: heights are 9 km averages in 28 m steps; travel times are rough. Tap any spot on the map for its height, sunrise and where its rain goes.</p>';
+        `<div id="toolOut" aria-live="polite">${toolOut()}</div>${tool === 'rise' ? '<button class="pill" id="toLearn">Back to facts</button>' : ''}`;
+      $('toLearn') && ($('toLearn').onclick = () => openTab('facts'));
       bindTools();
     } else if (tab === 'about') {
       items = checkList();
@@ -3051,9 +2994,13 @@ export function createVecFacts(app) {
         head +
         '<div class="about">' +
         ABOUT +
-        '<p class="lbl">For map nerds</p><button class="pill" data-v="points" aria-pressed="' +
+        '<p class="lbl">Check the borders</p><div class="picks"><button class="pick" data-v="defacto" aria-pressed="' +
+        !!I.layers.defacto +
+        '">Lines of control</button><button class="pick" data-v="compare" aria-pressed="' +
+        !!I.layers.compare +
+        '">A second coastline</button><button class="pick" data-v="points" aria-pressed="' +
         !!I.layers.points +
-        '">Show the points each border is drawn through</button><p class="note">A data check: places where the outlines need a second look. Tap one to see it.</p></div>' +
+        '">Points on each border</button></div><p class="note">A data check: places where the outlines need a second look. Tap one to see it.</p></div>' +
         card(items);
     } else if (!quiz) {
       const topics = ['All', ...GROUPS];
@@ -3135,6 +3082,7 @@ export function createVecFacts(app) {
         b =>
           (b.onclick = () => {
             // a "start with these" card opens the same fact in its own topic
+            if (b.dataset.tool) return openTool(b.dataset.tool);
             if (b.classList.contains('start')) {
               const real = info.querySelector(`.fact:not(.start)[data-i="${b.dataset.i}"]`);
               if (real) {
@@ -3166,7 +3114,7 @@ export function createVecFacts(app) {
       const its = cmp.filter(Boolean).map(k => app.compare.parts().item(k)?.name).filter(Boolean);
       return its.length ? 'Comparing ' + its.join(', ') : '';
     }
-    if (tool) return TOOLS.find(t => t[0] === tool)?.[1] || '';
+    if (tool) return TOOL[tool]?.[0] || '';
     if (tab === 'story') return 'A raindrop’s journey';
     return '';
   };
@@ -3183,6 +3131,7 @@ export function createVecFacts(app) {
   }
   function closeF() {
     app.lens?.stop();
+    app.around?.stop();
     stopTool();
     isOpen = false;
     panel.hidden = true;
@@ -3203,7 +3152,7 @@ export function createVecFacts(app) {
     if (id && k < 0) return;
     const pool = items.map((x, i) => [x, i]).filter(([x]) => !x.h && x.id),
       i = k >= 0 ? k : pool[(Math.random() * pool.length) | 0][1],
-      b = info.querySelector(`.fact[data-i="${i}"]`);
+      b = info.querySelector(`.fact:not(.start)[data-i="${i}"]`);
     if (b) {
       pickFact(b);
       b.scrollIntoView({ block: 'nearest' });
@@ -3269,6 +3218,7 @@ export function createVecFacts(app) {
     },
     open: () => openTab('facts'),
     openTab,
+    openTool,
     close: closeF,
     compute,
     placeCard,
@@ -3280,7 +3230,7 @@ export function createVecFacts(app) {
     stopTools: () => {
       if (tool && tool !== 'compare') {
         stopTool();
-        if (tab === 'tools' && isOpen) render();
+        if (tab === 'tools' && isOpen) closeF();
       }
     },
     factIndex,

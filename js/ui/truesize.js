@@ -4,6 +4,7 @@
 // Countries: Natural Earth via world-atlas (data/world.topo.json, de facto boundaries); India: its official outline.
 // Link: #truesize=key@lon,lat|key@lon,lat&v=merc|equal
 import { fmt, esc } from '../core/stats.js';
+import { MAP } from '../core/palette.js';
 import { createTopo } from '../core/topo.js';
 
 export function createTrueSize(app) {
@@ -12,8 +13,8 @@ export function createTrueSize(app) {
     { X } = app,
     $ = id => document.getElementById(id),
     R2 = 6371.0088 ** 2,
-    COL = ['#8a4f9e', '#b07408', '#0a95a0', '#c2185b'], // validated categorical order
-    TXT = ['#6b3a7c', '#7a5205', '#05666d', '#9c1248'], // darker text versions of the same hues
+    COL = ['#6a4fc9', '#d17d05', '#0a949c', '#8a3a2a'], // validated categorical order
+    TXT = ['#4f38a3', '#8a5200', '#066b71', '#6e2c1f'], // darker text versions of the same hues
     NICE = {
       'United States of America': 'United States',
       'Dem. Rep. Congo': 'DR Congo',
@@ -205,9 +206,9 @@ export function createTrueSize(app) {
     const g = c.getContext('2d'),
       path = d3.geoPath(T.proj, g);
     g.scale(dpr, dpr);
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, w, h);
-    g.fillStyle = '#dbe7ee';
+    g.fillStyle = MAP.sea;
     if (T.view === 'merc') g.fillRect(0, 0, w, h);
     else {
       g.beginPath();
@@ -221,14 +222,14 @@ export function createTrueSize(app) {
     g.stroke();
     g.beginPath();
     for (const c2 of W.countries) path(c2.f);
-    g.fillStyle = '#f7f2e8';
+    g.fillStyle = MAP.neighbour;
     g.fill();
-    g.strokeStyle = '#c9bea9';
+    g.strokeStyle = '#cdc6b9';
     g.lineWidth = 0.6;
     g.stroke();
     g.beginPath();
     path(W.india);
-    g.fillStyle = '#efe5d2';
+    g.fillStyle = MAP.land;
     g.fill();
     const zk = T.z?.k || 1;
     if (W.inner.coordinates.length) {
@@ -240,8 +241,8 @@ export function createTrueSize(app) {
     }
     g.beginPath();
     path(W.border);
-    g.strokeStyle = '#6b5a48';
-    g.lineWidth = 1;
+    g.strokeStyle = MAP.ink;
+    g.lineWidth = 0.9;
     g.stroke();
     // country names where there's room
     const taken = [];
@@ -628,16 +629,16 @@ export function createTrueSize(app) {
     c.height = Math.round(h + head + foot);
     const g = c.getContext('2d'),
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(src, 0, head);
     g.scale(u, u);
     const W0 = w / u,
       s0 = T.shapes[T.shapes.length - 1];
-    g.fillStyle = '#bf4a26';
+    g.fillStyle = '#c2185b';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA · TRUE SIZE', 24, 34);
-    g.fillStyle = '#25211c';
+    g.fillStyle = '#2a1a21';
     g.font = `600 30px "EB Garamond", Georgia, serif`;
     g.fillText(s0 ? `${s0.n} is ${readout(s0).like.replace('About ', 'about ')}` : 'True size', 24, 76, W0 - 48);
     g.font = `14px ${sans}`;
@@ -649,7 +650,7 @@ export function createTrueSize(app) {
       const r = readout(sh);
       g.fillStyle = sh.col;
       g.fillRect(24, y - 11, 12, 12);
-      g.fillStyle = '#25211c';
+      g.fillStyle = '#2a1a21';
       g.fillText(`${sh.n} · ${r.area} · ${r.where}`, 44, y, W0 - 70);
       y += 26;
     }
@@ -673,8 +674,8 @@ export function createTrueSize(app) {
         <div class="stin">
           <header class="sttop"><button class="pill" id="tsBack"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Back<span class="stlong"> to the map</span></button><h1>True size</h1><span class="stsp"></span>
             <div class="seg" role="group" aria-label="World map view"><button data-v="merc" aria-pressed="${T.view === 'merc'}">Mercator</button><button data-v="equal" aria-pressed="${T.view === 'equal'}">Equal area</button></div>
-            <button class="pill" id="tsLink" aria-label="Copy link"><span class="stlong">Copy link</span><span aria-hidden="true" class="tsshort">Link</span></button><button class="pill dark" id="tsSave">Save<span class="stlong"> as image</span></button></header>
-          <div class="tsmain"><div class="tsmap"><canvas id="tsCv" role="img" aria-label="World map. Drag a coloured shape to move it; the list beside the map says how big it is and what it is over."></canvas><div class="tszoom"><button id="tsIn" aria-label="Zoom in">+</button><button id="tsOut" aria-label="Zoom out">−</button><button id="tsIndia" aria-label="Zoom to India" title="India">IN</button><button id="tsAll" aria-label="Whole world">⌂</button></div></div><aside class="tspanel">${panelHTML()}</aside></div>
+            <button class="pill" id="tsLink" >Share</button><button class="pill dark" id="tsSave">Save<span class="stlong"> as a picture</span></button></header>
+          <div class="tsmain"><div class="tsmap"><canvas id="tsCv" role="img" aria-label="World map. Drag a coloured shape to move it; the list beside the map says how big it is and what it is over."></canvas><div class="tszoom"><button id="tsIn" aria-label="Zoom in">+</button><button id="tsOut" aria-label="Zoom out">−</button><button id="tsIndia" aria-label="Zoom to India" title="India"><svg viewBox="0 0 306 330" width="20" height="22" aria-hidden="true"><use href="#indP" fill="currentColor"/></svg></button><button id="tsAll" aria-label="Whole world" title="Whole world"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></svg></button></div></div><aside class="tspanel">${panelHTML()}</aside></div>
         </div>
       </div>`,
     );
@@ -720,7 +721,7 @@ export function createTrueSize(app) {
     else for (const [k, at] of PICKS[0][1]()) add(k, at);
     fitShapes();
     changed();
-    $('tsBack').focus();
+    $('tsBack').focus({ focusVisible: false });
   }
   function close(silent) {
     if (!T) return;

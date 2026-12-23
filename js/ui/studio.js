@@ -6,7 +6,7 @@
 //   Scorecard  every measure side by side, with India marked
 //   Districts  every district of both places on one strip, and ranked lists
 // Link: #studio=a,b&m=lit&v=side&t=overview
-import { fmt, esc } from '../core/stats.js';
+import { fmt, esc, people } from '../core/stats.js';
 import { DIMS, fmtOf } from './citylens.js';
 import { niceScale, legendItems, SETS, SHORT } from './matrix.js';
 import { RAMPS } from '../core/palette.js';
@@ -17,9 +17,9 @@ export function createStudio(app) {
     { X } = app,
     $ = id => document.getElementById(id),
     BLUE = RAMPS.neutral, // here colour belongs to the two places, so the data itself is neutral
-    A_COL = '#8a4f9e',
-    B_COL = '#b07408', // the first two validated categorical colours
-    INK = '#25211c',
+    A_COL = '#6a4fc9',
+    B_COL = '#d17d05', // the first two validated categorical colours
+    INK = '#2a1a21',
     MUTE = '#6a635a',
     HAIR = '#e6e1d8',
     SURF = '#ffffff',
@@ -39,8 +39,8 @@ export function createStudio(app) {
     TABS = [
       ['overview', 'Overview'],
       ['maps', 'Maps'],
-      ['matrix', 'Matrix'],
-      ['score', 'Scorecard'],
+      ['matrix', 'Small maps'],
+      ['score', 'All numbers'],
       ['districts', 'Districts'],
     ],
     KIND = { cities: 'cities', districts: 'districts', states: 'states and union territories' };
@@ -48,7 +48,7 @@ export function createStudio(app) {
   const KX = () => app.geo.KX;
   const col = i => (i ? B_COL : A_COL);
   const rk = p => (!Number.isFinite(p) ? '–' : p >= 50 ? `top ${Math.max(1, Math.round(100 - p))}%` : `bottom ${Math.max(1, Math.round(p))}%`);
-  const ppl = v => (v >= 1e7 ? (v / 1e6).toFixed(0) + ' m' : v >= 1e6 ? (v / 1e6).toFixed(1) + ' m' : fmt(Math.round(v / 1000)) + 'k');
+  const ppl = people;
   const svgIcon = (d, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   // ---------- geometry
@@ -476,7 +476,7 @@ export function createStudio(app) {
       svg = d3.create('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('class', 'stcatch'),
       at = k => [ca, cb].map(c => c.find(q => q[0] === k)?.[1] || 0);
     svg.attr('aria-label', `People living within a distance. Within 50 km: ${A.name} ${ppl(at(50)[0])}, ${B.name} ${ppl(at(50)[1])}. Within 100 km: ${ppl(at(100)[0])} and ${ppl(at(100)[1])}. Within 300 km: ${ppl(at(300)[0])} and ${ppl(at(300)[1])}.`);
-    const gy = svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(v => (v ? (v / 1e6).toFixed(0) + ' m' : '0')));
+    const gy = svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(v => (v ? +(v / 1e7).toFixed(1) + ' crore' : '0')));
     gy.select('.domain').remove();
     gy.selectAll('line').attr('stroke', '#eee8dc');
     gy.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
@@ -579,7 +579,7 @@ export function createStudio(app) {
     const rows = scorecard(),
       groups = d3.groups(rows, r => r.grp),
       [A, B] = S.its;
-    return `<section class="stbox stscore"><div class="stbh"><h2>Scorecard</h2><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(A.name)}</span><span><i style="background:${B_COL}"></i>${esc(B.name)}</span><span><i class="ind"></i>India</span></p></div>
+    return `<section class="stbox stscore"><div class="stbh"><h2>All numbers</h2><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(A.name)}</span><span><i style="background:${B_COL}"></i>${esc(B.name)}</span><span><i class="ind"></i>India</span></p></div>
       <div class="stcols">${groups
         .map(
           ([g, rs]) =>
@@ -765,7 +765,7 @@ export function createStudio(app) {
       <div class="stctl stctl2"><div class="seg stview" role="group" aria-label="View"><button data-v="side" aria-pressed="${S.view === 'side'}">Side by side</button><button data-v="overlay" aria-pressed="${S.view === 'overlay'}"${ov ? '' : ' disabled title="Cities have no outline to lay over"'}>True size</button></div>
         ${S.view === 'side' ? `<label class="stsame"><input type="checkbox" id="stSame"${S.same ? ' checked' : ''}><span>Same scale</span></label>` : ''}
         ${pts ? `<label class="stsame"><input type="checkbox" id="stRings"${S.rings ? ' checked' : ''}><span>50 and 100 km rings</span></label>` : ''}
-        <label class="stsame"><input type="checkbox" id="stSpot"${S.spot ? ' checked' : ''}><span>Spotlight the places</span></label>
+        <label class="stsame"><input type="checkbox" id="stSpot"${S.spot ? ' checked' : ''}><span>Fade the rest of the map</span></label>
         <label class="stsame"><input type="checkbox" id="stPorts"${S.ports ? ' checked' : ''}><span>Sea ports</span></label>
         <span class="stsp"></span><div class="stleg" aria-label="Colour key">${legendHTML()}</div></div>
       <div class="stmaps ${S.view}">${[0, 1]
@@ -1097,7 +1097,7 @@ export function createStudio(app) {
     const g = c.getContext('2d'),
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#faf7f2';
+    g.fillStyle = '#fdf8f7';
     g.fillRect(0, 0, Wd, Hc);
     // a title that states the finding, a subtitle with the numbers, the names as the kicker
     if (app.city.ready()) S.conc = S.its.map(it => app.city.concentration(it));
@@ -1186,7 +1186,7 @@ export function createStudio(app) {
     g.fillStyle = MUTE;
     g.font = `15px ${sans}`;
     g.fillText(`${S.m === 'none' ? '' : 'Map colours: ' + S.C.DM[S.m][0] + ' by district, one scale for both. '}Scores rank each place among places of its kind (0–100).`, 48, Hc - 52);
-    g.fillText('Sources: Census of India 2011; roads, railways, airports, ports and built-up areas from Natural Earth; heights from the map’s elevation grid.', 48, Hc - 28);
+    g.fillText('Sources: Census of India 2011; roads, railways, ports and built-up areas from Natural Earth; airports from OurAirports; heights from the map’s elevation grid.', 48, Hc - 28);
     g.font = `600 15px ${sans}`;
     g.fillStyle = INK;
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
@@ -1281,9 +1281,9 @@ export function createStudio(app) {
     };
     document.body.insertAdjacentHTML(
       'beforeend',
-      `<div class="studio" id="studio" role="dialog" aria-modal="true" aria-label="Compare studio">
+      `<div class="studio" id="studio" role="dialog" aria-modal="true" aria-label="Compare two places">
         <div class="stin">
-        <header class="sttop"><button class="pill" id="stBack">${svgIcon('M15 5l-7 7 7 7')}Back<span class="stlong"> to the map</span></button><h1>Compare studio</h1><span class="stsp"></span><button class="pill" id="stSpotMap" aria-label="Spotlight these places on the main map">${svgIcon('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8')}<span class="stlong">Spotlight on map</span></button><button class="pill" id="stWorld" aria-label="See both places on the world map at true size">${svgIcon('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18')}<span class="stlong">On the world</span></button><button class="pill" id="stLink" aria-label="Copy link">${svgIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')}<span class="stlong">Copy link</span></button><button class="pill dark" id="stSave">${svgIcon('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}Save<span class="stlong"> as image</span></button></header>
+        <header class="sttop"><button class="pill" id="stBack">${svgIcon('M15 5l-7 7 7 7')}Back<span class="stlong"> to the map</span></button><h1>Compare</h1><span class="stsp"></span><button class="pill" id="stSpotMap" aria-label="Show on the map">${svgIcon('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8')}<span class="stlong">Show on the map</span></button><button class="pill" id="stWorld" aria-label="On the world">${svgIcon('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18')}<span class="stlong">On the world</span></button><button class="pill" id="stLink" aria-label="Share">${svgIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')}<span class="stlong">Share</span></button><button class="pill dark" id="stSave">${svgIcon('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}Save<span class="stlong"> as a picture</span></button></header>
         <section class="stmatch" aria-label="The two places"></section>
         <p class="stverdict" id="stVerdict" hidden></p>
         <div class="sttabs" role="tablist" aria-label="Compare views">${TABS.map(([k, n]) => `<button role="tab" id="sttab_${k}" data-t="${k}" aria-controls="stPanel" aria-selected="false" tabindex="-1">${n}</button>`).join('')}</div>
@@ -1318,7 +1318,7 @@ export function createStudio(app) {
     addEventListener('keydown', S.key);
     document.body.classList.add('studio-open');
     refresh(true);
-    $('stBack').focus();
+    $('stBack').focus({ focusVisible: false });
     // scores: worked out once, then the page fills in
     if (!app.city.ready())
       app.city.build().then(() => {
