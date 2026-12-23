@@ -10,7 +10,7 @@ Downloaded files are untrusted input: keep them in `sources/` and run Python wit
 
 ```sh
 pip install numpy h5py opencv-python pyshp pvlib
-npm i mapshaper world-atlas topojson-client d3-contour   # for build_vectors.sh and facts2_pack.mjs
+npm i mapshaper world-atlas topojson-client topojson-server topojson-simplify d3-contour   # for build_vectors.sh and facts2_pack.mjs
 ```
 
 ## Order
@@ -25,6 +25,8 @@ npm i mapshaper world-atlas topojson-client d3-contour   # for build_vectors.sh 
 | 6 | `python3 -I tools/build_facts2.py`, then `node tools/facts2_pack.mjs` | `build/countries.json` and `build/topo_parts.json`, made from world-atlas 1:50m country outlines | `data/facts2.json` |
 | 7 | `python3 -I tools/ne_build.py sources/ne data/infra.json` | Natural Earth 1:10m roads, railroads, urban areas, lakes and airports (GeoJSON) | `data/infra.json` |
 | 8 | `python3 -I tools/ports_build.py sources/ne/ne_10m_ports.geojson data/infra.json` | Natural Earth 1:10m ports | adds ports to `data/infra.json` |
+
+| 9 | `node tools/world_build.mjs 0.3` | (none: uses the world-atlas npm package, Natural Earth 1:50m) | `data/world.topo.json` |
 
 `build_data.py` can use a sharper height source: `DEM_TIF=path/to/srtm.tif RES=24 python3 -I tools/build_data.py`. If you change `RES`, check the rest of the app, which expects the 1/12° grid.
 
