@@ -33,6 +33,7 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
 - **Menu:** share, save as a picture, make a poster, measure a distance.
 - **Economy:** every state's income per person, growth, size and what its economy is made of (RBI Handbook of Statistics 2025-26), on the state card, as map shading, in Compare and in India in small maps.
 - **Islands and Union Territories:** every UT and the larger islands drawn side by side on one page, islands grouped by where they are.
+- **Paper models:** Uttarakhand as a 3D model cut from sheets of paper. It builds itself, then you can change the season, move the sun and visit 13 places. Add a state in `js/core/models.js`.
 - **See in 3D:** any state or district as a lifted terrain block, with the real sun for any time and month, snow by season (an estimate), and a slice with its height profile.
 - **Save and share:**
   - the current view as a picture with a title, key, scale bar and sources, or as SVG
@@ -122,6 +123,6 @@ No licence has been chosen yet. Add a `LICENSE` file before others reuse the cod
 ## Design system
 
 - `js/core/palette.js` holds every map and data colour by meaning; the first block of `css/app.css` holds the same names for the interface, plus type, spacing, corner and shadow steps.
-- Blue is only ever water. Rani pink (`#c2185b`) is only ever the name, the main button and the selected place.
+- Blue is only ever water. The interface is black, white and neutral grey. Coral (`#f0483e`) is only ever the place you chose.
 - Each data topic has one colour: green for money, plum for people, amber for homes, teal for connections, clay for land. In Compare the colours belong to the places instead, and each place's districts are drawn in tints of its own colour.
 - The five-step ramps have even lightness steps and were checked for red-green colour blindness.

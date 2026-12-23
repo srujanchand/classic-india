@@ -14,6 +14,7 @@ Everything in `data/` was prepared ahead of time from the sources below. The scr
 | `census2011.json` | Census 2011 by district and state: people, literacy, women per 1,000 men, and homes with electric light, toilets, cooking gas, tap water and phones | `tools/census_match.py`, then `tools/census_build.py` |
 | `facts2.json` | Neighbour borders, land claimed but held by others, island distances, an approximate sea zone (EEZ) | `tools/build_facts2.py`, then `tools/facts2_pack.mjs` |
 | `world.topo.json` | Every country's outline except India's (India is drawn from its official outline), simplified, for True size | `tools/world_build.mjs` |
+| `uttarakhand.json` | Glaciers and rivers for the paper model (Natural Earth 1:10m). The Bhagirathi, Mandakini and upper Alaknanda are drawn through the towns on their banks | `tools/mkmodel.py` |
 | `infra.json` | Main roads, railways, built-up areas, lakes, airports and sea ports | `tools/ne_build.py`, then `tools/ports_build.py` and `tools/airports.py` |
 
 ## Sources
