@@ -12,7 +12,7 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
 
 - **Map style**: four looks (Classic, Terrain, Paper, Simple), one measure at a time to colour the map by, and five switches for what is drawn on top. Choices are remembered.
 - **The map:** soft relief, contours, sea-depth lines, rivers, lakes, main roads, railways, built-up areas, airports, sea ports, state borders and 2011 districts. Districts appear by themselves as you zoom in.
-- **Shade districts:** colour every district by electricity, toilets, cooking gas, tap water, phones, reading, women per 1,000 men, crowding, people within 100 km, distance to an airport or a port, railway density, built-up land or flat land. Legend breaks are rounded.
+- **Data maps:** 16 maps on money, people, homes and travel. Each opens with one plain sentence worked out from the figures (`js/core/headline.js`), writes the numbers on the map, and has one joined colour bar: point at a colour to pick out its places. The sea turns white and the rivers step back, so the only colour is the data. Save any of them as a picture.
 - **What's here:** move the pointer, or tap on a phone, to see the district, state, height, nearest town and distance to the sea.
 - **Place cards:** tap any state or district for its area, borders, neighbours, census figures and where its rain drains.
 - **Compare studio:** any two states, zones, districts, cities or drawn areas, side by side:
@@ -29,7 +29,7 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
 - **True size:** drag any Indian state, district or area, all of India, or any country across a world map. Shapes keep their real size, and you can switch between Mercator (the usual web map, which swells land near the poles) and an equal-area view. A readout gives the size, a country of similar size, and what the shape is over. It works state to state inside India too (Kerala in Rajasthan, Goa on Delhi), with state borders and an India zoom button.
 - **Neighbours:** the seven countries that share a land border with India and the two across the sea, each in its own colour, with border length, people, time difference, the states it touches, and its true size laid over India.
 - **Learn:** facts drawn on the map, a story, the places that shape India's frontiers, and what happens if the sea rises.
-- **Explore menu:** islands and Union Territories, India in 3D, true size, and India in small maps, opened from the Explore tab.
+- **Explore:** a wall of 14 posters, one for every topic and special view, each drawn in code in its own style (80s neon, cartoon, painted houses, Art Deco, watercolour, folk line painting, linocut, airmail stamps, blueprint, pop art and more) in `js/ui/posters.js`. Every one keeps a calm top for the title and has something coral in it.
 - **Menu:** share, save as a picture, make a poster, measure a distance.
 - **Economy:** every state's income per person, growth, size and what its economy is made of (RBI Handbook of Statistics 2025-26), on the state card, as map shading, in Compare and in India in small maps.
 - **Islands and Union Territories:** every UT and the larger islands drawn side by side on one page, islands grouped by where they are.
@@ -124,5 +124,5 @@ No licence has been chosen yet. Add a `LICENSE` file before others reuse the cod
 
 - `js/core/palette.js` holds every map and data colour by meaning; the first block of `css/app.css` holds the same names for the interface, plus type, spacing, corner and shadow steps.
 - Blue is only ever water. The interface is black, white and neutral grey. Coral (`#f0483e`) is only ever the place you chose.
-- Each data topic has one colour: green for money, plum for people, amber for homes, teal for connections, clay for land. In Compare the colours belong to the places instead, and each place's districts are drawn in tints of its own colour.
+- Each data topic has one colour: green for money, plum for people, amber for homes, blue for travel, clay for land. In Compare the colours belong to the places instead, and each place's districts are drawn in tints of its own colour.
 - The five-step ramps have even lightness steps and were checked for red-green colour blindness.
