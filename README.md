@@ -95,7 +95,6 @@ js/
     matrix.js           small-multiple maps and round legend breaks
     styles.js           the one-click map styles and their previews
     truesize.js         True size: places dragged across a world map at their real size
-    regions.js, play.js, lens.js, terrain.js, altviews.js, prisms.js, relief3d.js, poster.js
   vendor/pdf.js         jsPDF and svg2pdf.js bundle for PDF posters (see vendor/README.txt)
 data/                   the map data (see DATA.md)
 tools/                  scripts that rebuilt the data from the sources (see tools/README.md)
@@ -113,3 +112,10 @@ Recent Chrome, Edge, Firefox and Safari, on desktop and phone. The 3D relief vie
 ## Licence
 
 No licence has been chosen yet. Add a `LICENSE` file before others reuse the code; MIT is a common choice for a project like this. The data keeps its own licences, listed in [DATA.md](DATA.md).
+
+## Design system
+
+- `js/core/palette.js` holds every map and data colour by meaning; the first block of `css/app.css` holds the same names for the interface, plus type, spacing, corner and shadow steps.
+- Blue is only ever water. Terracotta is only ever "selected" or the main button.
+- Each data topic has one colour: green for money, plum for people, amber for homes, teal for connections, clay for land. In Compare the colours belong to the places instead, so the data is drawn in neutral greys.
+- The five-step ramps have even lightness steps and were checked for red-green colour blindness.
