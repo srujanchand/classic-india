@@ -1,15 +1,17 @@
 # Classic India
 
-An interactive vector map of India, drawn with D3 on a canvas. Relief, rivers, roads, railways, state and district borders, Census 2011 figures by district, a Compare studio for any two places, and posters you can save.
+**See India clearly.** Tap any state for its people, money, land and borders. Compare any two places. Meet the nine neighbours. Turn the land in 3D.
+
+Open it: https://srujanchand.github.io/classic-india/
 
 There is no build step and no server code: it's a static site of plain HTML, CSS, JavaScript modules and JSON data.
 
-![The map shaded by district](docs/screenshot-map.jpg)
+![India and its neighbours](docs/screenshot-map.jpg)
 
 ## Features
 
-- **Map styles:** six one-click looks (Everyday, Swiss relief, Physical, Paper cut, Lit contours, Clean) with live previews; every layer switch is still under Fine-tune.
-- **The map:** soft relief and seven terrain styles, contours, sea-depth lines, rivers, lakes, main roads, railways, built-up areas, airports, sea ports, state borders and 2011 districts. Districts appear by themselves as you zoom in.
+- **Map style**: four looks (Classic, Terrain, Paper, Simple), one measure at a time to colour the map by, and five switches for what is drawn on top. Choices are remembered.
+- **The map:** soft relief, contours, sea-depth lines, rivers, lakes, main roads, railways, built-up areas, airports, sea ports, state borders and 2011 districts. Districts appear by themselves as you zoom in.
 - **Shade districts:** colour every district by electricity, toilets, cooking gas, tap water, phones, reading, women per 1,000 men, crowding, people within 100 km, distance to an airport or a port, railway density, built-up land or flat land. Legend breaks are rounded.
 - **What's here:** move the pointer, or tap on a phone, to see the district, state, height, nearest town and distance to the sea.
 - **Place cards:** tap any state or district for its area, borders, neighbours, census figures and where its rain drains.
@@ -23,12 +25,13 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
   - a scorecard
   - every district on one strip
   - spotlight: the rest of the map fades, in the studio or back on the main map
-- **India matrix:** India by district, one small map per measure.
+- **India in small maps:** India by district, one small map per measure.
 - **True size:** drag any Indian state, district or area, all of India, or any country across a world map. Shapes keep their real size, and you can switch between Mercator (the usual web map, which swells land near the poles) and an equal-area view. A readout gives the size, a country of similar size, and what the shape is over. It works state to state inside India too (Kerala in Rajasthan, Goa on Delhi), with state borders and an India zoom button.
-- **Learn:** facts drawn on the map, a story, a quiz, and issues such as crowding, literacy and services.
-- **Tools:** distance and climb, where rain goes, rising sea, size against countries, sunrise and sunset.
-- **Views:** hex tiles, circles, sketch, ridgelines, 3D blocks and a 3D relief model.
-- **Economy:** every state's income per person, growth, size and what its economy is made of (RBI Handbook of Statistics 2025-26), on the state card, as map shading, in Compare and in the India matrix.
+- **Neighbours:** the seven countries that share a land border with India and the two across the sea, each in its own colour, with border length, people, time difference, the states it touches, and its true size laid over India.
+- **Learn:** facts drawn on the map, a story, the places that shape India's frontiers, and what happens if the sea rises.
+- **Explore menu:** islands and Union Territories, India in 3D, true size, and India in small maps, opened from the Explore tab.
+- **Menu:** share, save as a picture, make a poster, measure a distance.
+- **Economy:** every state's income per person, growth, size and what its economy is made of (RBI Handbook of Statistics 2025-26), on the state card, as map shading, in Compare and in India in small maps.
 - **Islands and Union Territories:** every UT and the larger islands drawn side by side on one page, islands grouped by where they are.
 - **See in 3D:** any state or district as a lifted terrain block, with the real sun for any time and month, snow by season (an estimate), and a slice with its height profile.
 - **Save and share:**
@@ -36,7 +39,7 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
   - posters as PDF, SVG or PNG
   - links that remember the place, shading and view
 
-![The Compare studio](docs/screenshot-compare.jpg)
+![Three states compared, district by district](docs/screenshot-compare.jpg)
 
 ## Run it locally
 
@@ -56,7 +59,7 @@ D3, flubber, rough.js, three.js and the fonts load from cdnjs and jsDelivr at pi
 3. Under **Build and deployment**, choose **Deploy from a branch**. Then pick your main branch and the `/ (root)` folder.
 4. After a minute the site is live at `https://<your-user>.github.io/<repo>/`.
 
-All paths are relative, so the site works from a project page sub-folder. The empty `.nojekyll` file tells GitHub Pages to serve every file as it is.
+All paths are relative, so the site works from a project page sub-folder. The `.nojekyll` file tells GitHub Pages to serve every file as it is.
 
 ## Links
 
@@ -69,9 +72,10 @@ The address bar remembers what you're looking at, so any view can be shared:
 | `#shade=toilet` | the map shaded by a measure |
 | `#at=78.5,17.4,6` | a view: longitude, latitude, zoom relative to all of India |
 | `#studio=c:0,c:1&t=overview` | the Compare studio (tabs: `overview`, `maps`, `matrix`, `score`, `districts`) |
-| `#matrix=homes` | the India matrix (`homes` or `people`) |
+| `#matrix=homes` | India in small maps (`homes` or `people`) |
 | `#spot=c:0,16` | two places lit up on the main map, everything else faded |
 | `#truesize=in@15,51\|10@10.4,51.1&v=merc` | True size: each shape as key@longitude,latitude (`in` is India, `w:japan` a country); view `merc` or `equal` |
+| `#country=Nepal` | a neighbour (`all` for the list) |
 | `#fact=…` | a fact from Learn |
 
 ## Project structure
@@ -88,13 +92,15 @@ js/
     mapplus.js          shading, the on-map title card, "what's here", saving the view, view links
     layout.js           top bar, menus, panels and phone sheets
     search.js           search for places and facts
-    vecfacts.js         facts, tools, quiz, About, place cards
+    vecfacts.js         facts, the sea and distance tools, About, place cards
     compare.js          the Compare panel (states, zones, districts, cities, drawn areas)
     studio.js           the Compare studio page
     citylens.js         the six scores (connections, market reach, land, learning, homes, built up)
     matrix.js           small-multiple maps and round legend breaks
-    styles.js           the one-click map styles and their previews
+    styles.js           the Map style panel: looks, colour by, and what to show
     truesize.js         True size: places dragged across a world map at their real size
+    explore.js          the Explore menu and its pictures
+    around.js           Neighbours: the countries around India
   vendor/pdf.js         jsPDF and svg2pdf.js bundle for PDF posters (see vendor/README.txt)
 data/                   the map data (see DATA.md)
 tools/                  scripts that rebuilt the data from the sources (see tools/README.md)
@@ -103,7 +109,7 @@ docs/                   screenshots for this page
 
 ## Data
 
-The data comes from the Survey of India outline (via DataMeet), Census 2011, Natural Earth, Mapzen terrain and ETOPO. [DATA.md](DATA.md) lists every source, what each data file holds, and the licences.
+The data comes from the Survey of India outline (via DataMeet), Census 2011, Natural Earth, OurAirports, World Bank, Mapzen terrain and ETOPO. [DATA.md](DATA.md) lists every source, what each data file holds, and the licences.
 
 ## Browser support
 
@@ -116,6 +122,6 @@ No licence has been chosen yet. Add a `LICENSE` file before others reuse the cod
 ## Design system
 
 - `js/core/palette.js` holds every map and data colour by meaning; the first block of `css/app.css` holds the same names for the interface, plus type, spacing, corner and shadow steps.
-- Blue is only ever water. Terracotta is only ever "selected" or the main button.
-- Each data topic has one colour: green for money, plum for people, amber for homes, teal for connections, clay for land. In Compare the colours belong to the places instead, so the data is drawn in neutral greys.
+- Blue is only ever water. Rani pink (`#c2185b`) is only ever the name, the main button and the selected place.
+- Each data topic has one colour: green for money, plum for people, amber for homes, teal for connections, clay for land. In Compare the colours belong to the places instead, and each place's districts are drawn in tints of its own colour.
 - The five-step ramps have even lightness steps and were checked for red-green colour blindness.

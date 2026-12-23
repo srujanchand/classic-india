@@ -14,7 +14,7 @@ Everything in `data/` was prepared ahead of time from the sources below. The scr
 | `census2011.json` | Census 2011 by district and state: people, literacy, women per 1,000 men, and homes with electric light, toilets, cooking gas, tap water and phones | `tools/census_match.py`, then `tools/census_build.py` |
 | `facts2.json` | Neighbour borders, land claimed but held by others, island distances, an approximate sea zone (EEZ) | `tools/build_facts2.py`, then `tools/facts2_pack.mjs` |
 | `world.topo.json` | Every country's outline except India's (India is drawn from its official outline), simplified, for True size | `tools/world_build.mjs` |
-| `infra.json` | Main roads, railways, built-up areas, lakes, airports and sea ports | `tools/ne_build.py`, then `tools/ports_build.py` |
+| `infra.json` | Main roads, railways, built-up areas, lakes, airports and sea ports | `tools/ne_build.py`, then `tools/ports_build.py` and `tools/airports.py` |
 
 ## Sources
 
@@ -23,7 +23,9 @@ Everything in `data/` was prepared ahead of time from the sources below. The scr
 - **Census 2011:** Office of the Registrar General and Census Commissioner, India. It uses the Primary Census Abstract (people, literacy) and the Houselisting and Housing tables (homes), from the district tables shared openly on GitHub. Checks: the population total is 1,210,854,977, and home figures are within about a point of the official national figures.
 - **Heights:** Mapzen terrain tiles, through the 1/12° altitude grid packaged with [pvlib](https://github.com/pvlib/pvlib-python). Heights come in 28 m steps.
 - **Sea depth:** ETOPO (NOAA), public domain.
-- **Rivers, lakes, roads, railways, built-up areas, airports, sea ports, de facto lines, other countries:** [Natural Earth](https://www.naturalearthdata.com/), public domain. It uses 1:10m data, plus 1:50m country outlines via world-atlas for the facts. Six large ports Natural Earth lacks are placed by hand at approximate locations: Paradip, Haldia, Kamarajar (Ennore), Mormugao, Mundra and Hazira.
+- **Neighbours:** border lengths from the Ministry of Home Affairs ([Lok Sabha answer](https://eparlib.sansad.in/bitstream/123456789/604061/1/106598.pdf)); people from the World Bank (2025); areas are published totals; sea distances are approximate.
+- **Airports in India:** [OurAirports](https://ourairports.com/data/), public domain: the 116 with scheduled flights and an airport code, downloaded 23 December 2026. It is kept by volunteers, so a few may no longer have flights.
+- **Rivers, lakes, roads, railways, built-up areas, sea ports, de facto lines, other countries:** [Natural Earth](https://www.naturalearthdata.com/), public domain. It uses 1:10m data, plus 1:50m country outlines via world-atlas for the facts. Six large ports Natural Earth lacks are placed by hand at approximate locations: Paradip, Haldia, Kamarajar (Ennore), Mormugao, Mundra and Hazira.
 - **Official border and coast lengths** (quoted in the facts): Ministry of Home Affairs (land borders) and the 2025 coastline re-measurement.
 
 ## Worked out in the browser
