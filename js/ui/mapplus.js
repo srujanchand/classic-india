@@ -34,6 +34,12 @@ export function createMapPlus(app) {
     ['rail', 'Reach and land', 'Railway per 1,000 km²', 'l'],
     ['urban', 'Reach and land', 'Built-up land', 'l'],
     ['flat', 'Reach and land', 'Flat land', 'l'],
+    ['epc', 'Economy, by state', 'Income per person', 'e'],
+    ['egr', 'Economy, by state', 'Growth per person', 'e'],
+    ['esdp', 'Economy, by state', 'Size of the economy', 'e'],
+    ['eagri', 'Economy, by state', 'Share from farming', 'e'],
+    ['eind', 'Economy, by state', 'Share from industry', 'e'],
+    ['esvc', 'Economy, by state', 'Share from services', 'e'],
   ];
   const byKey = Object.fromEntries(MEAS.map(m => [m[0], m]));
   let cur = null;
@@ -56,6 +62,20 @@ export function createMapPlus(app) {
 
   // ---------- values for every district
   async function valuesFor(k) {
+    if (byKey[k][3] === 'e') {
+      const ec = app.econ;
+      await ec.load();
+      const m = ec.byKey[k],
+        y = ec.fy(ec.Y);
+      return {
+        out: ec.values(k),
+        f: m[3],
+        label: k === 'egr' ? `Real growth per person a year, ${ec.fy(ec.Y - 5)} to ${y}` : `${m[1]}, ${y}`,
+        india: m[4](),
+        lay: 0,
+        src: `RBI Handbook of Statistics on the Indian Economy 2025-26, Tables 5–10 (National Statistics Office); Nagaland ${ec.fy(ec.Y - 1)}. No separate figures for Ladakh, Lakshadweep, or Dadra and Nagar Haveli and Daman and Diu`,
+      };
+    }
     const C = app.compare.parts(),
       H = app.vfacts.helpers();
     await Promise.all([C.prep(), I.districts(), app.sr.load(1), H.loadCensus()]);
@@ -82,12 +102,12 @@ export function createMapPlus(app) {
   function finding(r, k) {
     const C = app.compare.parts(),
       arr = [...r.out].sort((a, b) => a[1] - b[1]),
-      nm = id => C.dname(X.districts[id - 1][0], X.districts[id - 1][1]),
+      nm = id => (r.lay === 0 ? app.D.names[id - 1] : C.dname(X.districts[id - 1][0], X.districts[id - 1][1])),
       lo = arr[0],
       hi = arr[arr.length - 1];
     if (!lo) return '';
     const ind = Number.isFinite(r.india) ? `India ${k === 'air' || k === 'port' ? 'average ' : ''}${r.f(r.india)}. ` : '';
-    return `${ind}Districts range from ${r.f(lo[1])} in ${nm(lo[0])} to ${r.f(hi[1])} in ${nm(hi[0])}.`;
+    return `${ind}${r.lay === 0 ? 'States' : 'Districts'} range from ${r.f(lo[1])} in ${nm(lo[0])} to ${r.f(hi[1])} in ${nm(hi[0])}.`;
   }
   async function set(k, quiet) {
     if (!k || !byKey[k]) {
@@ -100,12 +120,12 @@ export function createMapPlus(app) {
     }
     const card0 = $('shadeCard');
     card0.hidden = false;
-    card0.innerHTML = `<p class="shbusy" role="status"><span class="spin" aria-hidden="true"></span>Shading districts by ${esc(byKey[k][2].toLowerCase())}…</p>`;
+    card0.innerHTML = `<p class="shbusy" role="status"><span class="spin" aria-hidden="true"></span>Shading ${byKey[k][3] === 'e' ? 'states' : 'districts'} by ${esc(byKey[k][2].toLowerCase())}…</p>`;
     document.body.classList.add('shaded');
     const r = await valuesFor(k),
       scale = niceScale([...r.out.values()]);
     cur = { k, ...r, scale, find: finding(r, k) };
-    I.setShade({ vals: [...r.out].map(([id, v]) => [id, scale(v)]), raw: r.out, f: r.f, label: byKey[k][2] });
+    I.setShade({ vals: [...r.out].map(([id, v]) => [id, scale(v)]), raw: r.out, f: r.f, label: byKey[k][2], lay: r.lay ?? 1 });
     card();
     sync();
     if (!quiet) app.share.set({ shade: k, ...atParam() });
@@ -122,11 +142,11 @@ export function createMapPlus(app) {
       return;
     }
     el.hidden = false;
-    el.innerHTML = `<div class="shtop"><label class="sr" for="shadeSel2">Shade districts by</label><select id="shadeSel2">${optionsHTML(cur.k)}</select><button class="ib" id="shSave" aria-label="Save as image" title="Save as image"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ib" id="shX" aria-label="Clear shading" title="Clear shading">×</button></div>
-      <h2>${esc(cur.label)}, by district</h2><p class="shfind">${esc(cur.find)}</p>
+    el.innerHTML = `<div class="shtop"><label class="sr" for="shadeSel2">Shade the map by</label><select id="shadeSel2">${optionsHTML(cur.k)}</select><button class="ib" id="shSave" aria-label="Save as image" title="Save as image"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ib" id="shX" aria-label="Clear shading" title="Clear shading">×</button></div>
+      <h2>${esc(cur.label)}, by ${cur.lay === 0 ? 'state' : 'district'}</h2><p class="shfind">${esc(cur.find)}</p>
       <div class="shleg">${legendItems(cur.scale, cur.f)
         .map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`)
-        .join('')}</div><p class="shsrc">Source: ${esc(cur.src)}. 2011 district boundaries.</p>`;
+        .join('')}</div><p class="shsrc">Source: ${esc(cur.src)}.${cur.lay === 0 ? '' : ' 2011 district boundaries.'}</p>`;
     $('shadeSel2').onchange = e => set(e.target.value || null);
     $('shX').onclick = () => set(null);
     $('shSave').onclick = () => saveView();
@@ -161,7 +181,7 @@ export function createMapPlus(app) {
       parts = [where, `${fmt(Math.round(pi.e))} m high`];
     if (tw) parts.push(km < 4 ? `in ${tw[0]}` : `${fmt(Math.round(km))} km from ${tw[0]}`);
     if (Number.isFinite(pi.dist)) parts.push(`${fmt(pi.dist)} km to the sea${pi.sea ? ` (${pi.sea})` : ''}`);
-    const sv = cur && did ? cur.out.get(did) : NaN;
+    const sv = cur ? cur.out.get(cur.lay === 0 ? st : did) : NaN;
     if (Number.isFinite(sv)) parts.push(`${byKey[cur.k][2]}: ${cur.f(sv)}`);
     return parts.join(' · ');
   }
@@ -224,18 +244,49 @@ export function createMapPlus(app) {
     g.fillStyle = '#f1ece2';
     g.fillRect(0, 0, W, H + head + foot);
     const selN = I.selected?.()?.id ? I.feat[I.selected().lay]?.get(I.selected().id)?.properties.n : '';
-    const title = cur ? `${cur.label}, by district` : selN || 'India',
+    const title = cur ? `${cur.label}, by ${cur.lay === 0 ? 'state' : 'district'}` : selN || 'India',
       sub = cur ? cur.find : `${[...document.querySelectorAll('#ikey span')].map(x => x.textContent.trim()).filter(Boolean).slice(0, 9).join(' · ')}`;
     g.fillStyle = '#a8442a';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA', 24, 32);
     g.fillStyle = '#2b2620';
     g.font = `600 ${W < 600 ? 24 : 32}px ${serif}`;
-    g.fillText(title, 24, 72, W - 48);
+    g.fillText(title, 24, 72, W - 130);
     g.font = `15px ${sans}`;
     g.fillStyle = '#4a443b';
-    g.fillText(sub, 24, 102, W - 48);
+    g.fillText(sub, 24, 102, W - 130);
     g.drawImage(map, 0, head, W, H);
+    // signature: a small India in the header, with the saved view outlined on it
+    {
+      const lw = 64,
+        lh = 70,
+        lx = W - lw - 22,
+        ly = 22,
+        feats = [...I.feat[0].values()],
+        lp = d3.geoMercator().fitExtent(
+          [
+            [lx, ly],
+            [lx + lw, ly + lh],
+          ],
+          { type: 'FeatureCollection', features: feats },
+        ),
+        lpath = d3.geoPath(lp, g);
+      g.beginPath();
+      feats.forEach(f => lpath(f));
+      g.fillStyle = '#d9cfbd';
+      g.fill();
+      const a0 = I.llAt?.(0, 0, v.t),
+        a1 = I.llAt?.(W, H, v.t);
+      if (a0 && a1) {
+        const p0 = lp([Math.max(66, a0[0]), Math.min(38, a0[1])]),
+          p1 = lp([Math.min(99, a1[0]), Math.max(6, a1[1])]),
+          w = Math.max(4, p1[0] - p0[0]),
+          h = Math.max(4, p1[1] - p0[1]);
+        g.lineWidth = 1.6;
+        g.strokeStyle = '#b4552f';
+        g.strokeRect(p0[0], p0[1], w, h);
+      }
+    }
     // scale bar and north arrow on the map
     const kmPx = 111.32 / v.t.k,
       nk = niceKm(kmPx),

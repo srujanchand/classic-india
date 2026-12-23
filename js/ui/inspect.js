@@ -91,7 +91,18 @@ export function createInspector(app) {
     return { vis, kmPx: 111 / T.k };
   }
   const TS = { style: 'soft', az: 315, drag: null };
-  let spotMany = null, // several places lit together: { shapes: [{ rings, color }] }
+  let selLast = '';
+  // note when the selection changes (on the live map only), so the lift can ease in
+  const selKey = o => {
+    if (o.s !== dpr) return;
+    const k = sel ? sel.lay + ':' + sel.id : '';
+    if (k !== selLast) {
+      selLast = k;
+      selT = { t: now() };
+    }
+  };
+  let selT = null, // when the selection last changed, for the lift animation
+    spotMany = null, // several places lit together: { shapes: [{ rings, color }] }
     spot = null,
     region = null; // spotlight: one state as its own canvas; region: a group of states drawn together   // terrain style and the direction the light comes from
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -395,10 +406,10 @@ export function createInspector(app) {
     if (L.compare) it.push(['n', 'Natural Earth coast']);
     return it.map(([c, n]) => `<span><i class="${c}"></i>${n}</span>`).join('');
   }
-  const KEYBASE = () => keyBase() + (ter && TS.style !== 'soft' ? ter().legend(TS.style) : '');
+  const KEYBASE = () => keyBase() + (ter && L.relief && TS.style !== 'soft' ? ter().legend(TS.style) : '');
   function keyTick() {
     if (marks) return;
-    const sg = keyBase() + TS.style;
+    const sg = keyBase() + TS.style + L.relief;
     if (sg === keySig) return;
     keySig = sg;
     syncKey();
@@ -508,14 +519,15 @@ export function createInspector(app) {
       if (marks.choro.lay === 1 && P.districts) line(P.districts, 0.45, 'rgba(255,255,255,.75)');
     }
     if (shade && !marks?.choro) {
+      const sl = shade.lay ?? 1; // districts, or states for state-level measures
       for (const [id, c] of shade.vals) {
-        const p = fp(1, id);
+        const p = fp(sl, id);
         if (p) {
           g.fillStyle = c;
           g.fill(p, 'evenodd');
         }
       }
-      if (P.districts) line(P.districts, 0.45, 'rgba(255,255,255,.8)');
+      if (sl === 1 && P.districts) line(P.districts, 0.45, 'rgba(255,255,255,.8)');
     }
     if (marks?.fill)
       for (const [lay, id] of marks.fill) {
@@ -709,23 +721,34 @@ export function createInspector(app) {
       g.restore();
     } else if (marks?.spot || (spotMany && !marks)) {
       dimOutside(g, T, W, H, o, marks?.spot || spotMany.shapes);
-    } else if (sel && !sel.lay && !marks && !o.print && fp(0, sel.id)) {
-      const sp = fp(0, sel.id),
-        v = new Path2D();
+    } else if (sel && !marks && !o.print && fp(sel.lay, sel.id) && (selKey(o) || true)) {
+      // selection: the place lifts off the page. The rest fades, a soft shadow falls below it, and a light edge catches the top.
+      // It eases in over a quarter of a second.
+      const sp = fp(sel.lay, sel.id),
+        v = new Path2D(),
+        k = selT ? Math.min(1, (now() - selT.t) / 260) : 1,
+        e = 1 - Math.pow(1 - k, 3);
       v.rect(-1e4, -1e4, 2e4, 2e4);
       v.addPath(sp);
       g.save();
       g.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
-      g.fillStyle = 'rgba(241,236,226,.34)';
-      g.fill(v, 'evenodd'); // selection: the rest fades a little, the state lifts
-      g.shadowColor = 'rgba(43,38,32,.22)';
-      g.shadowBlur = 10 * o.s;
-      g.shadowOffsetY = 3 * o.s;
-      g.lineWidth = 1.6 / T.k;
+      g.fillStyle = `rgba(241,236,226,${(0.5 * e).toFixed(3)})`;
+      g.fill(v, 'evenodd');
+      g.shadowColor = `rgba(43,38,32,${(0.32 * e).toFixed(3)})`;
+      g.shadowBlur = 22 * o.s * e;
+      g.shadowOffsetX = 3 * o.s * e;
+      g.shadowOffsetY = 8 * o.s * e;
+      g.lineWidth = 1.8 / T.k;
       g.strokeStyle = INK;
       g.setLineDash([]);
       g.stroke(sp);
+      g.shadowColor = 'transparent';
+      g.translate(-0.7 / T.k, -0.7 / T.k);
+      g.lineWidth = 1 / T.k;
+      g.strokeStyle = `rgba(255,253,248,${(0.75 * e).toFixed(3)})`;
+      g.stroke(sp);
       g.restore();
+      if (k < 1) requestAnimationFrame(draw);
     }
     if (L.peaks) {
       g.setTransform(o.s, 0, 0, o.s, 0, 0);
@@ -1481,7 +1504,7 @@ export function createInspector(app) {
   const pick = e => {
     const r = cv.getBoundingClientRect(),
       [lo, la] = toLL(e.clientX - r.left, e.clientY - r.top),
-      lay = (L.districts || shade || autoD(t)) && sr.ready(1) ? 1 : 0,
+      lay = (L.districts || (shade && (shade.lay ?? 1) === 1) || autoD(t)) && sr.ready(1) ? 1 : 0,
       id = sr.ready(0) ? sr.idAt(lay, lo, la) : 0;
     return { lo, la, lay, id };
   };
@@ -1503,7 +1526,7 @@ export function createInspector(app) {
     }
     const nm = feat[h.lay].get(h.id)?.properties.n;
     const e2 = Math.max(0, Math.round(HR.sample(p.lo, p.la))),
-      sv = shade && h.lay === 1 ? shade.raw.get(h.id) : NaN;
+      sv = shade && h.lay === (shade.lay ?? 1) ? shade.raw.get(h.id) : NaN;
     tip.textContent = nm ? (Number.isFinite(sv) ? `${nm} · ${shade.f(sv)}` : `${nm} · ${fmt(e2)} m`) : '';
     tip.hidden = !nm;
     const r = cv.getBoundingClientRect();
@@ -1782,12 +1805,12 @@ export function createInspector(app) {
     // districts shaded by one measure, built-up areas and lakes
     const IVs = infraView(T, W, H),
       rgbaOf = c => c;
-    if (shade && !marks?.choro && feat[1].size) {
+    if (shade && !marks?.choro && feat[shade.lay ?? 1].size) {
       for (const [id, c] of shade.vals) {
-        const f = feat[1].get(id);
+        const f = feat[shade.lay ?? 1].get(id);
         if (f) o.push(`<path d="${pg(polys(f.geometry))}" fill="${c}" fill-rule="evenodd"/>`);
       }
-      if (Gm.districts) o.push(`<path d="${ml(Gm.districts)}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".45"/>`);
+      if ((shade.lay ?? 1) === 1 && Gm.districts) o.push(`<path d="${ml(Gm.districts)}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".45"/>`);
     }
     if (INF && L.urban && IVs.kmPx < 4 && !shade && !marks?.choro) {
       const d = INF.urban.filter(u => !(IVs.kmPx > 2 && u.km2 < 60) && IVs.vis(u.bb)).map(u => pg(u.rings)).join('');
@@ -1941,7 +1964,7 @@ export function createInspector(app) {
                   `<span><i style="${k === 'area' ? `background:${c};height:9px;border-radius:2px` : k === 'point' ? `background:${c};width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px ${c}` : k === 'dash' ? `border-top:2px dashed ${c};height:0;background:none` : `background:${c}`}"></i>${esc(t)}</span>`,
               )
               .join('')
-          : '') + '<button class="kclear" id="keyClear">✕ Clear</button>'
+          : '')
       : KEYBASE();
   const keyOld = m =>
     m?.legend?.length
@@ -1952,7 +1975,29 @@ export function createInspector(app) {
           )
           .join('')
       : KEY0;
+  const mapBar = (() => {
+    const el = document.createElement('div');
+    el.className = 'spotbar mapbar';
+    el.id = 'mapBar';
+    el.hidden = true;
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="sbn"></span><button class="pill" id="mbX">Clear the map</button>';
+    (root || stageEl).appendChild(el);
+    el.querySelector('#mbX').onclick = () => {
+      app.vfacts?.clearSel?.();
+      app.vfacts?.stopTools?.();
+      setMarks(null);
+    };
+    return el;
+  })();
+  const syncBar = m => {
+    mapBar.hidden = !m;
+    if (!m) return;
+    const t = m.title || app.mapLabel?.() || 'Drawn on the map';
+    mapBar.querySelector('.sbn').textContent = t;
+  };
   const setMarks = m => {
+    syncBar(m);
     marks = m;
     if (m && !reduced && m.anim !== false) m._t0 = now();
     const k = $('ikey');
@@ -1963,6 +2008,7 @@ export function createInspector(app) {
     draw();
   };
   const setMarksKeep = m => {
+    syncBar(m);
     const k = $('ikey');
     marks = m;
     if (m && !reduced && m.anim !== false) m._t0 = now();
@@ -1972,12 +2018,7 @@ export function createInspector(app) {
     }
     draw();
   };
-  $('ikey')?.addEventListener('click', e => {
-    if (e.target.closest('#keyClear')) {
-      app.vfacts?.clearSel?.();
-      setMarks(null);
-    }
-  });
+
   const setCursor = c => {
     cv.style.cursor = c || (measure ? 'crosshair' : '');
   };

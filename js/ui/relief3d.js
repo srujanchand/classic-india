@@ -136,6 +136,10 @@ export function createRelief(app) {
     look: 'colour',
     layers: 24,
     reveal: null,
+    sunT: null, // minutes after midnight, India time; null = the fixed light
+    month: new Date().getMonth() + 1,
+    snow: false,
+    slice: null, // 0 (north edge) .. 1 (south edge); null = off
   };
   const orb = { th: 0, ph: 58, d: 1, tx: 0, tz: 0 },
     cache = new Map();
@@ -165,9 +169,65 @@ export function createRelief(app) {
     };
 
   // ---------- geometry for one area
-  const ringsOf = scope =>
-    scope ? (g => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat())(I.feat[0].get(scope).geometry) : D.border;
+  // a scope is all of India (0), a state (its id) or a district (minus its id)
+  const featOf = s => (s > 0 ? I.feat[0].get(s) : I.feat[1]?.get(-s));
+  const nameOf = s => {
+    if (!s) return 'India';
+    if (s > 0) return D.names[s - 1];
+    const d = app.X.districts[-s - 1];
+    return d ? app.compare.parts().dname(d[0], d[1]) : 'District';
+  };
+  const ringsOf = scope => (scope ? (g => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat())(featOf(scope).geometry) : D.border);
   const breathe = () => new Promise(r => setTimeout(r, 0));
+
+  // ---------- the real sun for a place, a date and a time (a standard low-precision solar formula, good to about a degree)
+  function sunPos(ms, lat, lon) {
+    const rad = Math.PI / 180,
+      d = ms / 86400000 - 10957.5, // days from noon, 1 January 2000
+      g = (357.529 + 0.98560028 * d) * rad,
+      q = 280.459 + 0.98564736 * d,
+      L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad,
+      e = (23.439 - 0.00000036 * d) * rad,
+      ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)),
+      dec = Math.asin(Math.sin(e) * Math.sin(L)),
+      gmst = (((18.697374558 + 24.06570982441908 * d) % 24) + 24) % 24,
+      H = (gmst * 15 + lon) * rad - ra,
+      phi = lat * rad,
+      alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)),
+      az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(phi) - Math.sin(phi) * Math.cos(H));
+    return { alt: alt / rad, az: ((az / rad) % 360 + 360) % 360 };
+  }
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // a date in the chosen month (today, if it is this month), at a time given in India time (UTC + 5:30)
+  const dateAt = mins => {
+    const now = new Date(),
+      day = o.month === now.getMonth() + 1 ? now.getDate() : 15;
+    return Date.UTC(now.getFullYear(), o.month - 1, day, 0, mins - 330);
+  };
+  const centre = () => (G0 ? [G0.cl, G0.cb] : [80, 22]);
+  const sunAt = mins => sunPos(dateAt(mins), centre()[1], centre()[0]);
+  function dayLimits() {
+    let rise = null,
+      set = null,
+      prev = sunAt(240).alt;
+    for (let m = 245; m <= 1320; m += 5) {
+      const a = sunAt(m).alt;
+      if (prev < 0 && a >= 0 && rise == null) rise = m;
+      if (prev >= 0 && a < 0) set = m;
+      prev = a;
+    }
+    return [rise ?? 360, set ?? 1110];
+  }
+  const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+  // where snow lies, roughly: lowest in late January, highest in late July, higher towards the equator (an estimate, not a survey)
+  const snowLine = lat => 3750 - 1250 * Math.cos((2 * Math.PI * (o.month - 1.5)) / 12) + (32 - lat) * 120;
+  const SNOW = d3.rgb('#f3f5f7');
+  function snowMix(c, e, lat) {
+    if (!o.snow) return c;
+    const t = Math.max(0, Math.min(1, (e - snowLine(lat)) / 450 + 0.5));
+    if (!t) return c;
+    return d3.rgb(c.r + (SNOW.r - c.r) * t, c.g + (SNOW.g - c.g) * t, c.b + (SNOW.b - c.b) * t);
+  }
   async function build(scope) {
     if (cache.has(scope)) return cache.get(scope);
     const R0 = D.R,
@@ -180,7 +240,7 @@ export function createRelief(app) {
       la0 = la1 - (D.H - 1) / R0;
       F = phone() ? 1 : 2;
     } else {
-      const b = d3.geoBounds(I.feat[0].get(scope)),
+      const b = d3.geoBounds(featOf(scope)),
         pad = 0.06;
       lo0 = b[0][0] - pad;
       lo1 = b[1][0] + pad;
@@ -564,6 +624,7 @@ export function createRelief(app) {
       surround();
       overlays();
     } else for (const x of over) x.visible = false;
+    if (o.slice != null && o.reveal == null) slice();
     ptDirty = true;
     return ex;
   }
@@ -654,15 +715,16 @@ export function createRelief(app) {
         let h;
         if (TER()) {
           terColour(B.ev[v], Math.min(1, (1 - nrm[v * 3 + 1]) / 0.45), tc);
-          const a = 0.55 + 0.45 * B.ao[v];
-          h = d3.rgb(tc.r * a, tc.g * a, tc.b * a);
+          const a = 0.55 + 0.45 * B.ao[v],
+            sn = snowMix(d3.rgb(tc.r, tc.g, tc.b), B.ev[v], B.lat[v]);
+          h = d3.rgb(sn.r * a, sn.g * a, sn.b * a);
           const i = B.gi[v] * 4;
           img[i] = h.r;
           img[i + 1] = h.g;
           img[i + 2] = h.b;
           img[i + 3] = 255;
         } else {
-          const q0 = d3.rgb(dataF ? dataF(B.lon[v], B.lat[v]) : top(B.ev[v])),
+          const q0 = dataF ? d3.rgb(dataF(B.lon[v], B.lat[v])) : snowMix(d3.rgb(top(B.ev[v])), B.ev[v], B.lat[v]),
             a = B.ao[v];
           h = d3.rgb(q0.r * a, q0.g * a, q0.b * a);
         }
@@ -769,7 +831,7 @@ export function createRelief(app) {
       const c = geo.cellAt(lo, la);
       return c >= 0 && geo.isI(c) && !geo.isO(c);
     }
-    return app.sr.idAt(0, lo, la) === o.scope;
+    return o.scope > 0 ? app.sr.idAt(0, lo, la) === o.scope : app.sr.idAt(1, lo, la) === -o.scope;
   }
   function ribbon(lines, w, color) {
     const pos = [],
@@ -834,7 +896,7 @@ export function createRelief(app) {
       const h = Hp(),
         cities = (cfg.labels || []).filter(l => !l[4] && l[3] <= (o.scope ? 3 : 2)).map(l => [l[0], l[1], l[2], 'city']);
       if (o.scope) {
-        const cap = h.CAP[D.names[o.scope - 1]];
+        const cap = o.scope > 0 && h.CAP[D.names[o.scope - 1]];
         if (cap && !cities.some(c => c[0] === cap[0])) cities.push([cap[0], cap[1], cap[2], 'city']);
       }
       const T0 = (app.X.towns || [])
@@ -846,7 +908,106 @@ export function createRelief(app) {
       for (const [n, lo, la, kind] of [...cities, ...PEAKS.map(p => [`${p[0]} ${fmt(p[3])} m`, p[1], p[2], 'peak'])])
         if (insideScope(lo, la)) labels.push({ n, lo, la, kind });
     }
+    clipSync();
     drawLabels();
+  }
+  // ---------- slice: a knife across the block, west to east, moved north to south; its face and its profile
+  let sliceM = null,
+    sliceL = null;
+  const CLIP = [];
+  // the land south of the cut is cut away, so the face shows
+  function clipSync() {
+    if (!R) return;
+    R.localClippingEnabled = CLIP.length > 0;
+    for (const mat of [...parts.flatMap(P => [P.m.material, P.side.material]), ...over.map(m => m.material)])
+      if (mat && mat.clippingPlanes !== (CLIP.length ? CLIP : null)) {
+        mat.clippingPlanes = CLIP.length ? CLIP : null;
+        mat.clipShadows = true;
+        mat.needsUpdate = true;
+      }
+  }
+  function slice() {
+    for (const m of [sliceM, sliceL]) if (m) (m.geometry.dispose(), scene.remove(m));
+    sliceM = sliceL = null;
+    const box = $('rlProf');
+    if (o.slice == null || !G0) {
+      CLIP.length = 0;
+      clipSync();
+      drawLabels();
+      if (box) box.hidden = true;
+      return;
+    }
+    {
+      const la = G0.la1 - o.slice * (G0.la1 - G0.la0);
+      CLIP[0] = new T.Plane(new T.Vector3(0, 0, -1), G0.Z(la) + G0.ext * 0.0005);
+      clipSync();
+      drawLabels();
+    }
+    const B = G0,
+      la = B.la1 - o.slice * (B.la1 - B.la0),
+      N = 260,
+      bs = base(),
+      eps = G0.ext * 0.0015,
+      pos = [],
+      idx = [],
+      line = [],
+      prof = [];
+    let prev = false;
+    for (let i = 0; i <= N; i++) {
+      const lo = B.lo0 + ((B.lo1 - B.lo0) * i) / N,
+        inside = insideScope(lo, la),
+        e = inside ? Math.max(0, app.hires.sample(lo, la) || 0) : null;
+      prof.push([(lo - B.lo0) * 111.32 * B.kx, e, lo]);
+      if (inside) {
+        const x = B.X(lo),
+          z = B.Z(la),
+          y = hTop(e) + eps,
+          n = pos.length / 3;
+        pos.push(x, y, z, x, bs, z);
+        line.push(x, y + eps, z);
+        if (prev) idx.push(n - 2, n - 1, n, n - 1, n + 1, n);
+      } else if (prev) line.push(NaN, NaN, NaN);
+      prev = inside;
+    }
+    if (pos.length > 6) {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#b4552f', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
+      scene.add(sliceM);
+      const segs = [];
+      for (let k = 0; k + 5 < line.length; k += 3) if (Number.isFinite(line[k]) && Number.isFinite(line[k + 3])) segs.push(...line.slice(k, k + 6));
+      const lg = new T.BufferGeometry();
+      lg.setAttribute('position', new T.Float32BufferAttribute(segs, 3));
+      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#2b2620' }));
+      scene.add(sliceL);
+    }
+    profile(prof, la);
+    ptDirty = true;
+  }
+  function profile(prof, la) {
+    const box = $('rlProf');
+    if (!box) return;
+    box.hidden = false;
+    const w = 340,
+      h = 130,
+      m = { l: 54, r: 10, t: 14, b: 22 },
+      ins = prof.filter(p => p[1] != null),
+      mx = Math.max(100, d3.max(ins, p => p[1]) || 0),
+      x = d3.scaleLinear([0, prof[prof.length - 1][0]], [m.l, w - m.r]),
+      y = d3.scaleLinear([0, mx * 1.08], [h - m.b, m.t]),
+      area = d3
+        .area()
+        .defined(p => p[1] != null)
+        .x(p => x(p[0]))
+        .y0(h - m.b)
+        .y1(p => y(p[1])),
+      top = ins.reduce((b, p) => (p[1] > b[1] ? p : b), ins[0] || [0, 0, 0]);
+    $('rlProfT').textContent = `Slice at ${la.toFixed(2)}° N, west to east`;
+    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#b4552f" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#2b2620" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#6e665a">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#6e665a">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#6e665a">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#6e665a">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
+      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#2b2620"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#2b2620">${fmt(Math.round(top[1]))} m</text>` : ''
+    }</svg>`;
   }
   const vec = () => new T.Vector3();
   function drawLabels() {
@@ -860,7 +1021,9 @@ export function createRelief(app) {
       v = vec(),
       B = G0,
       used = [];
+    const cut = o.slice != null ? B.la1 - o.slice * (B.la1 - B.la0) : -90;
     box.innerHTML = labels
+      .filter(L => L.la >= cut)
       .map(L => {
         v.set(B.X(L.lo), hTop(Math.max(0, app.hires.sample(L.lo, L.la) || 0)) + G0.ext * 0.004, B.Z(L.la)).project(cam);
         if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return '';
@@ -875,15 +1038,36 @@ export function createRelief(app) {
 
   // ---------- scene, light, camera
   function light() {
-    const a = (o.az * Math.PI) / 180,
-      alt = ((o.golden ? 17 : 38) * Math.PI) / 180,
+    let azd = o.az,
+      altd = o.golden ? 17 : 38;
+    const real = o.sunT != null && G0;
+    if (real) {
+      const sp = sunAt(o.sunT);
+      azd = sp.az;
+      altd = sp.alt;
+    }
+    const a = (azd * Math.PI) / 180,
+      alt = (Math.max(real ? 11 : 3, altd) * Math.PI) / 180,
       d = G0.ext * 1.8;
     sun.position.set(orb.tx + Math.sin(a) * Math.cos(alt) * d, Math.sin(alt) * d, orb.tz - Math.cos(a) * Math.cos(alt) * d);
     sun.target.position.set(orb.tx, 0, orb.tz);
-    sun.color.set(o.golden ? '#ffd2a1' : '#fff3e0');
-    sun.intensity = o.golden ? 3.3 : 3.0;
-    hemi.color.set(o.golden ? '#fff0e0' : '#ffffff');
-    hemi.intensity = (o.golden ? 0.5 : 0.62) * (TER() ? 1.6 : 1);
+    if (real) {
+      // low sun: warm and long shadows; after sunset: a dim blue night
+      const night = Math.max(0, Math.min(1, -altd / 6)),
+        t = Math.max(0, Math.min(1, altd / 30));
+      // night is moonlight: cool and dim, but the shapes still read
+      sun.color.set(d3.interpolateRgb(d3.interpolateRgb('#ff9a5a', '#fff3e0')(Math.sqrt(t)), '#a9bce0')(night));
+      sun.intensity = (1.7 + 1.5 * Math.sin(Math.max(0, (altd * Math.PI) / 180))) * (1 - night * 0.55);
+      hemi.color.set(d3.interpolateRgb(d3.interpolateRgb('#ffe2cc', '#ffffff')(t), '#8796b8')(night));
+      hemi.intensity = (0.5 + 0.15 * t) * (1 - 0.2 * night) * (TER() ? 1.6 : 1);
+      if (scene.background) scene.background.set(d3.interpolateRgb(BG[o.bg][0], '#2a3650')(night * 0.8));
+    } else {
+      sun.color.set(o.golden ? '#ffd2a1' : '#fff3e0');
+      sun.intensity = o.golden ? 3.3 : 3.0;
+      hemi.color.set(o.golden ? '#fff0e0' : '#ffffff');
+      hemi.intensity = (o.golden ? 0.5 : 0.62) * (TER() ? 1.6 : 1);
+      if (scene.background) scene.background.set(BG[o.bg][0]);
+    }
     const s = sun.shadow.camera,
       e = G0.ext * (o.cmp ? 1.3 : 0.8);
     s.left = s.bottom = -e;
@@ -1119,6 +1303,7 @@ export function createRelief(app) {
     if (busy) busy.hidden = false;
     await new Promise(r => setTimeout(r, 30));
     await app.sr.load(0);
+    if (o.scope < 0) await Promise.all([I.districts(), app.sr.load(1)]);
     if (o.scope && o.borders) await I.districts();
     for (const P of parts) {
       P.m.geometry.dispose();
@@ -1147,6 +1332,7 @@ export function createRelief(app) {
     orb.d = (parts.length > 1 ? parts[1].off + parts[1].B.half + G0.half : G0.ext) * (o.scope ? 2.05 : 2.25) * fitK();
     light();
     syncUI(ex);
+    slice();
     if (busy) busy.hidden = true;
     kick();
   }
@@ -1334,7 +1520,7 @@ export function createRelief(app) {
   function barHTML() {
     const states = [...I.feat[0].keys()].map(id => [id, D.names[id - 1]]).sort((a, b) => a[1].localeCompare(b[1])),
       opt = sel => states.map(([id, n]) => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
-    return `<div class="pbar rbar" id="rlBar"><label class="vh" for="rlScope">Area</label><select id="rlScope"><option value="0">All of India</option>${opt(o.scope)}</select>
+    return `<div class="pbar rbar" id="rlBar"><label class="vh" for="rlScope">Area</label><select id="rlScope"><option value="0">All of India</option>${o.scope < 0 ? `<option value="${o.scope}" selected>${esc(nameOf(o.scope))}</option>` : ''}${opt(o.scope)}</select>
       <div class="seg" role="group" aria-label="Style">${Object.entries(STY)
         .map(([k, t]) => `<button data-st="${k}" aria-pressed="${k === o.style}">${t}</button>`)
         .join('')}</div>
@@ -1348,10 +1534,13 @@ export function createRelief(app) {
         )
         .join('')}</div>
       <label class="prx">Height<input type="range" id="rlEx" min="1" max="100" value="30" aria-label="Height exaggeration"></label><label class="prx">Sun<input type="range" id="rlAz" min="0" max="359" value="${o.az}" aria-label="Sun direction"></label>
+      <div class="rtime"><label class="prx">Time<input type="range" id="rlTime" min="300" max="1260" step="5" value="${o.sunT ?? 720}" aria-label="Time of day, India time" aria-valuetext="${o.sunT == null ? 'off' : hhmm(o.sunT)}"></label><output id="rlTimeV" for="rlTime">${o.sunT == null ? 'Real sun: off' : hhmm(o.sunT)}</output><button class="pill" id="rlDay" aria-pressed="false">Play the day</button></div>
+      <button class="pill" id="rlSliceB" aria-pressed="${o.slice != null}" aria-controls="rlProf">Slice</button>
       <button class="pill" id="rlOptBtn" aria-expanded="false" aria-controls="rlOpt">Options</button>
       <label class="vh" for="rlSaveAs">Save as</label><select id="rlSaveAs"><option value="png">PNG</option><option value="clear">PNG, no background</option><option value="poster">Poster (2480 × 3508)</option><option value="video">Turntable video, 10 s</option></select><button class="pill" id="rlSave">Save</button>
       <button class="pill dark" id="rlBack">Back to the map</button></div>
       <div class="ropt" id="rlOpt" hidden>
+        <p class="poph">Time and season</p><div class="row"><label class="tlbl" for="rlMonth">Month</label><select id="rlMonth">${MONTHS.map((n, i) => `<option value="${i + 1}"${i + 1 === o.month ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="pill" data-tg="snow" aria-pressed="${o.snow}">Snow by season</button></div><p class="note" id="rlSunN">The real sun follows the month and the place. Snow is an estimate from height, latitude and month.</p>
         <p class="poph">Show on the land</p><div class="row"><button class="pill" data-tg="rivers" aria-pressed="${o.rivers}">Rivers</button><button class="pill" data-tg="borders" aria-pressed="${o.borders}">Borders</button><button class="pill" data-tg="places" aria-pressed="${o.places}">Places and peaks</button></div>
         <div class="row"><button class="pill" data-tg="golden" aria-pressed="${o.golden}">Golden hour</button><button class="pill" data-tg="safe" aria-pressed="${o.safe}">Colour-blind safe</button><button class="pill" data-tg="sea" aria-pressed="${o.sea}" id="rlSeaBtn">Sea floor and neighbours</button></div>
         <label class="tlbl" for="rlLevel">Raise the sea: <b id="rlLevelV">${o.level ? '+' + fmt(o.level) + ' m' : 'off'}</b></label><input type="range" id="rlLevel" min="0" max="1000" step="10" value="${o.level}"><p class="note" id="rlLevelN">${waterStats()}</p>
@@ -1381,13 +1570,14 @@ export function createRelief(app) {
         )
         .join('')}</div>
       <div class="rlabels" id="rlLabels" aria-hidden="true"></div><div class="ptour" id="rlCap" hidden></div>
+      <div class="rprof" id="rlProf" hidden><div class="rprofh"><b id="rlProfT">Slice</b><button class="ib" id="rlProfX" aria-label="Close the slice">×</button></div><label class="tlbl" for="rlSlice">Move the cut, north to south</label><input type="range" id="rlSlice" min="0" max="100" value="${Math.round((o.slice ?? 0.5) * 100)}"><div id="rlProfS"></div></div>
       <div class="rtitle" id="rlTitle"></div><div class="pleg rleg" id="rlLeg"></div><p class="rbusy" id="rlBusy" hidden>Building the relief…</p><p class="phint">Drag to turn and tilt · scroll or pinch to zoom · shift-drag to move</p>`;
   }
   const exToSlider = ex => Math.round((Math.log(ex) / Math.log(120)) * 100),
     sliderToEx = v => Math.pow(120, v / 100);
   function syncUI(ex) {
     $('rlEx') && ($('rlEx').value = exToSlider(ex));
-    const name = o.scope ? D.names[o.scope - 1] : 'India',
+    const name = nameOf(o.scope),
       two = parts.length > 1 ? ` and ${D.names[o.cmp - 1]}` : '';
     $('rlTitle').innerHTML =
       `<b>${esc(name + two)}</b><span>${STY[o.style]} relief · heights ×${Math.round(ex)}${two ? ' · same scale' : ''}</span>`;
@@ -1438,6 +1628,7 @@ export function createRelief(app) {
             ? `${o.layers} layers, closer together low down · ${LOOKS[o.look]} · `
             : '';
     }
+    if (o.snow && o.style !== 'data') note = `Snowline about ${fmt(Math.round(snowLine(centre()[1]) / 50) * 50)} m in ${MONTHS[o.month - 1]} (an estimate) · ` + note;
     el.innerHTML = `<b>${esc(title)}</b><span class="lg" style="background:linear-gradient(90deg,${stops.join(',')})"></span><span class="lr"><span>${a}</span><span>${b}</span></span><small>${note}~9 km height grid${o.scope && G0.ext < 250 ? ', so a small area looks soft' : ''}</small>`;
   }
   function bind() {
@@ -1504,8 +1695,91 @@ export function createRelief(app) {
     };
     $('rlAz').oninput = $('rlAz2').oninput = e => {
       o.az = +e.target.value;
+      if (o.sunT != null) setTime(null);
       light();
       kick();
+    };
+    // time of day: the real sun for this place and month
+    const setTime = v => {
+      o.sunT = v;
+      $('rlTime').setAttribute('aria-valuetext', v == null ? 'off' : hhmm(v));
+      $('rlTimeV').textContent = v == null ? 'Real sun: off' : `${hhmm(v)} India time${(() => {
+        const a = sunAt(v).alt;
+        return a < -6 ? ' · night' : a < 0 ? ' · twilight' : a < 8 ? ' · low sun' : '';
+      })()}`;
+      light();
+      kick();
+    };
+    setTime.stop = () => {
+      cancelAnimationFrame(setTime.raf);
+      setTime.raf = 0;
+      if (!$('rlDay')) return;
+      $('rlDay').setAttribute('aria-pressed', 'false');
+      $('rlDay').textContent = 'Play the day';
+    };
+    $('rlTime').oninput = e => {
+      setTime.stop();
+      setTime(+e.target.value);
+    };
+    $('rlDay').onclick = () => {
+      if (setTime.raf) return setTime.stop();
+      const [rise, set] = dayLimits(),
+        a = rise - 30,
+        b = set + 40,
+        dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 16000,
+        t0 = performance.now();
+      $('rlDay').setAttribute('aria-pressed', 'true');
+      $('rlDay').textContent = 'Stop';
+      const step = () => {
+        if (!open || !$('rlTime')) return;
+        const t = Math.min(1, (performance.now() - t0) / dur),
+          v = Math.round(a + (b - a) * t);
+        $('rlTime').value = v;
+        setTime(v);
+        if (t < 1 && open) setTime.raf = requestAnimationFrame(step);
+        else setTime.stop();
+      };
+      step();
+    };
+    $('rlMonth').onchange = async e => {
+      o.month = +e.target.value;
+      if (o.sunT != null) setTime(o.sunT);
+      if (o.snow) await colours();
+    };
+    // slice
+    const setSlice = v => {
+      o.slice = v;
+      $('rlSliceB').setAttribute('aria-pressed', String(v != null));
+      slice();
+      kick();
+    };
+    $('rlSliceB').onclick = () => {
+      const on = o.slice == null;
+      setSlice(on ? +$('rlSlice').value / 100 : null);
+      if (!on || !G0) return;
+      // swing round to look at the cut face from the south, a little lower
+      const a = { ...orb },
+        b = { th: 0, ph: Math.min(a.ph, 34), tz: G0.Z(G0.la1 - o.slice * (G0.la1 - G0.la0)) * 0.6 - (innerWidth < 700 ? G0.ext * 0.32 : 0) }, // on a phone the profile sits on top, so the block sits lower
+        dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 700,
+        t0 = performance.now(),
+        dth = ((((b.th - a.th) % 360) + 540) % 360) - 180;
+      const go = () => {
+        const k = Math.min(1, (performance.now() - t0) / dur),
+          e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        orb.th = a.th + dth * e;
+        orb.ph = a.ph + (b.ph - a.ph) * e;
+        orb.tz = a.tz + (b.tz - a.tz) * e;
+        place();
+        kick();
+        if (k < 1 && open) requestAnimationFrame(go);
+      };
+      go();
+    };
+    $('rlProfX').onclick = () => setSlice(null);
+    $('rlSlice').oninput = e => {
+      o.slice = +e.target.value / 100;
+      clearTimeout(bind.sl);
+      bind.sl = setTimeout(() => (slice(), kick()), 16);
     };
     $('rlSave2').onclick = () => save($('rlSaveAs2').value);
     $('rlOptBtn').onclick = () => {
@@ -1520,7 +1794,8 @@ export function createRelief(app) {
           o[k] = !o[k];
           b.setAttribute('aria-pressed', o[k]);
           if (k === 'borders' && o.borders && o.scope) await I.districts();
-          if (k === 'golden') light();
+          if (k === 'snow') await colours();
+          else if (k === 'golden') light();
           else if (k === 'sea') {
             heights();
             background();
@@ -1558,7 +1833,7 @@ export function createRelief(app) {
 
   // ---------- saving
   const fileBase = () =>
-    (o.scope ? D.names[o.scope - 1] + (parts.length > 1 ? '-and-' + D.names[o.cmp - 1] : '') : 'India')
+    (nameOf(o.scope) + (parts.length > 1 ? '-and-' + D.names[o.cmp - 1] : ''))
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-') +
     '-relief-' +
@@ -1635,7 +1910,7 @@ export function createRelief(app) {
       g.fillStyle = ink;
       g.textAlign = 'center';
       g.font = '600 150px "EB Garamond", Georgia, serif';
-      g.fillText((o.scope ? D.names[o.scope - 1] : 'India') + (parts.length > 1 ? ' & ' + D.names[o.cmp - 1] : ''), W / 2, 230);
+      g.fillText(nameOf(o.scope) + (parts.length > 1 ? ' & ' + D.names[o.cmp - 1] : ''), W / 2, 230);
       g.fillStyle = mute;
       g.font = 'italic 64px "EB Garamond", Georgia, serif';
       g.fillText(`${STY[o.style]} relief · heights exaggerated ×${Math.round(exOf())}`, W / 2, 330);
@@ -1728,6 +2003,7 @@ export function createRelief(app) {
     },
     close() {
       if (ptOn) softOff();
+      o.sunT = null;
       cancelAnimationFrame(riseRaf);
       o.reveal = null;
       open = false;

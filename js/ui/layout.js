@@ -1,4 +1,4 @@
-// The frame around the map: Explore · Learn · Tools, the layers and "more" pop-ups, About, the phone search toggle,
+// The frame around the map: Map · Learn · Compare · Tools, the layers and "more" pop-ups, About, the phone search toggle,
 // and on phones a bottom sheet that can be dragged between three heights.
 export function createLayout(app) {
   const $ = id => document.getElementById(id),
@@ -11,6 +11,8 @@ export function createLayout(app) {
   const sw = $('modeSw');
   app.onMode = m => {
     for (const b of sw.children) b.setAttribute('aria-pressed', b.dataset.m === m);
+    // Explore's one shortcut: the Union Territories and islands page
+    $('utChip').hidden = m !== 'explore';
     $('aboutBtn').setAttribute('aria-pressed', m === 'about');
   };
   app.setMode = m => {
@@ -30,6 +32,8 @@ export function createLayout(app) {
     V.isOpen() && $('aboutBtn').getAttribute('aria-pressed') === 'true' ? app.setMode('explore') : V.openTab('about'),
   );
 
+  $('utChip').hidden = false;
+  $('utChip').onclick = () => app.uts?.open('ut');
   // ---- pop-ups: layers and the phone "more" menu
   const pops = [
     ['layersBtn', 'layersPanel'],
@@ -48,6 +52,13 @@ export function createLayout(app) {
       const el = $(p),
         open = el.hidden;
       closePops(p);
+      if (p === 'menuPop') {
+        const g = el.querySelector('[data-act=geo]'),
+          st = I.selected?.();
+        g.hidden = !(st?.id && $('iGeo'));
+        if (!g.hidden) g.textContent = `Download ${I.feat[st.lay]?.get(st.id)?.properties?.n || 'this'} outline (GeoJSON)`;
+        el.querySelector('[data-act=keys]').hidden = matchMedia('(hover: none)').matches;
+      }
       el.hidden = !open;
       $(b).setAttribute('aria-expanded', open);
       if (open && !phone()) {
@@ -65,9 +76,7 @@ export function createLayout(app) {
     if (!b) return;
     closePops();
     const a = b.dataset.act;
-    if (a === 'matrix') app.matrix?.open('homes');
-    else if (a === 'studio') { const t = $('cmpTwo'); t ? t.click() : app.studio?.open([]); }
-    else if (a === 'poster') $('iPoster').click();
+    if (a === 'saveview') app.mapplus?.saveView();
     else if (a === 'about') V.openTab('about');
     else if (a === 'reset') {
       app.alt?.show('map');
@@ -79,10 +88,10 @@ export function createLayout(app) {
     } else if (a === 'link') {
       const st = app.inspect.selected?.();
       app.share?.copy(app.mapplus ? app.mapplus.linkState(st?.id ? (st.lay ? { dist: st.id } : { state: st.id }) : null) : st?.id ? (st.lay ? { dist: st.id } : { state: st.id }) : null, b);
-    } else if (a === 'keys') keysDialog(); else if (a === 'geo') { const g = $('iGeo'); if (g) g.click(); else { b.textContent = 'Select a state or district first'; setTimeout(() => (b.textContent = 'Download the selected outline (GeoJSON)'), 2000); } }
+    } else if (a === 'keys') keysDialog(); else if (a === 'geo') $('iGeo')?.click();
   });
   $('lpMore')?.addEventListener('click', e => { e.stopPropagation(); const p = $('layersPanel'), on = !p.classList.contains('more'); p.classList.toggle('more', on); e.currentTarget.setAttribute('aria-expanded', on); e.currentTarget.textContent = on ? 'Fewer options' : 'More for map nerds'; });
-  // phone tab bar: Map, Learn, Tools, Compare, More
+  // phone tab bar: Map, Learn, Compare, Tools, More (the same order as the desktop switch)
   const tb = $('tabBar'),
     syncTabs = m => tb?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m ? b.dataset.m === m : false));
   // the More tab shows as active only while its menu is open
@@ -113,35 +122,32 @@ export function createLayout(app) {
       b.blur();
     }
   });
-  // first visit: three short tips, once
+  // first visit: one quiet line, gone after the first tap on a place (or after a while)
   setTimeout(() => {
     let seen = false;
     try {
       seen = !!localStorage.getItem('im-tips');
     } catch (e) {}
-    if (seen || (matchMedia('(max-width:700px)').matches && document.querySelector('.panel:not([hidden])'))) return;
-    root.insertAdjacentHTML(
-      'beforeend',
-      '<div class="tips" role="dialog" aria-label="Getting started"><h2>Getting started</h2><ol><li>Tap any state for its card: size, borders, people.</li><li><b>Learn</b> has facts, stories and games; <b>Compare</b> puts states, districts and cities side by side.</li><li><b>Map style</b> changes the look: 3D, roads, railways and more.</li></ol><button class="pill" id="tipsOk">Got it</button></div>',
-    );
-    const done = () => {
-        document.querySelector('.tips')?.remove();
+    if (seen || location.hash.length > 1 || document.querySelector('.panel:not([hidden])')) return;
+    root.insertAdjacentHTML('beforeend', '<p class="firsthint" role="status">Tap any state to see its story <button class="ib" aria-label="Dismiss">×</button></p>');
+    const el = root.querySelector('.firsthint'),
+      done = () => {
+        el?.remove();
+        clearTimeout(t);
         try {
           localStorage.setItem('im-tips', '1');
         } catch (e) {}
-        removeEventListener('pointerdown', away, true);
       },
-      away = e => {
-        if (!e.target.closest('.tips')) done();
-      };
-    $('tipsOk').onclick = done;
-    addEventListener('pointerdown', away, true);
-    const om2 = app.onMode;
+      t = setTimeout(done, 12000);
+    el.querySelector('button').onclick = done;
+    const om2 = app.onMode,
+      os = app.onSelect;
     app.onMode = m => {
       om2?.(m);
       if (m !== 'explore') done();
     };
-  }, 1800);
+    root.addEventListener('pointerup', () => setTimeout(() => I.selected?.()?.id && done(), 300));
+  }, 1500);
   function keysDialog() {
     document.querySelector('.cmpbigwrap')?.remove();
     document.body.insertAdjacentHTML(

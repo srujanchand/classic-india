@@ -82,6 +82,12 @@ export function createStudio(app) {
       const k = Math.cos((it.la * Math.PI) / 180),
         r = 20 / 111.32;
       rings = [d3.range(49).map(i => [it.lo + (Math.cos((i / 48) * 2 * Math.PI) * r) / k, it.la + Math.sin((i / 48) * 2 * Math.PI) * r])];
+    } else if (it.type === 'state' || it.type === 'zone') {
+      // states: their own polygons (the outline helper gives border lines, which can't be filled)
+      rings = it.ids.flatMap(id => {
+        const g = I.feat[0]?.get(id)?.geometry;
+        return !g ? [] : g.type === 'Polygon' ? g.coordinates : g.coordinates.flat();
+      });
     } else rings = outline(it);
     spotCache.set(it.k, rings);
     return rings;
@@ -214,9 +220,9 @@ export function createStudio(app) {
   }
 
   // ---------- scorecard rows: map measurements, census, and the lens measures
-  const RATIO = { area: 1, pop: 1, dens: 1, dist: 1, reach: 1, rail: 1, road: 1 },
+  const RATIO = { area: 1, pop: 1, dens: 1, dist: 1, reach: 1, rail: 1, road: 1, epc: 1, esdp: 1 },
     METRES = { mean: 1, here: 1, max: 1 },
-    PTS = { lit: 12, toilet: 15, elec: 15, lpg: 15, tap: 15, phone: 15, low: 20, gap: 5, sex: 50, flat: 25, urban: 8, litF: 12 },
+    PTS = { egr: 2.5, eagri: 10, eind: 10, esvc: 10, lit: 12, toilet: 15, elec: 15, lpg: 15, tap: 15, phone: 15, low: 20, gap: 5, sex: 50, flat: 25, urban: 8, litF: 12 },
     KMS = { air: 120, port: 300, sea: 400 },
     LENS_ROWS = [
       ['Connections and reach', ['air', 'Nearest airport'], ['port', 'Nearest sea port'], ['rail', 'Railway per 1,000 km²'], ['road', 'Main road per 1,000 km²'], ['reach', 'People within 100 km'], ['big', 'Million-plus cities within 250 km']],
@@ -250,6 +256,18 @@ export function createStudio(app) {
       if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
       rows.push({ key: p[0], label: p[2], grp: p[1] === 'Land' ? 'Size and height' : p[1], a, b, india: p[5], f: p[4], score: scoreOf(p[0], a, b) });
     }
+    // two states: their economies (RBI handbook, 2024-25)
+    const ec = app.econ;
+    if (ec?.ready() && S.its.every(it => it.type === 'state')) {
+      const st = S.its.map(it => ec.stat(it.name));
+      if (st.every(Boolean))
+        for (const [key, label, f, fm, iv] of ec.MEAS) {
+          const a = f(st[0]),
+            b = f(st[1]);
+          if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+          rows.push({ key, label, grp: 'Economy', a, b, india: key === 'egr' ? ec.indiaG5(ec.Y) : iv(), f: fm, score: scoreOf(key, a, b) });
+        }
+    }
     return rows;
   }
   function sentence(r) {
@@ -272,6 +290,18 @@ export function createStudio(app) {
       case 'mean':
       case 'here':
         return `${hi.name} sits about ${m(vh - vl)} m higher than ${lo.name}.`;
+      case 'epc':
+        return `Income per person in ${hi.name} is ${x(vh / vl)} times ${lo.name}'s: ${r.f(vh)} against ${r.f(vl)} a year.`;
+      case 'esdp':
+        return `${hi.name}'s economy is ${x(vh / vl)} times the size of ${lo.name}'s.`;
+      case 'egr':
+        return `Income per person grew faster in ${hi.name} after inflation: ${vh.toFixed(1)}% a year over five years, against ${vl.toFixed(1)}%.`;
+      case 'eagri':
+        return `Farming is ${Math.round(vh)}% of ${hi.name}'s income, ${Math.round(vl)}% of ${lo.name}'s.`;
+      case 'eind':
+        return `Industry is ${Math.round(vh)}% of ${hi.name}'s income, ${Math.round(vl)}% of ${lo.name}'s.`;
+      case 'esvc':
+        return `Services are ${Math.round(vh)}% of ${hi.name}'s income, ${Math.round(vl)}% of ${lo.name}'s.`;
       case 'max':
         return `${hi.name}'s highest ground is about ${m(vh - vl)} m higher.`;
       case 'sea':
@@ -559,7 +589,7 @@ export function createStudio(app) {
               })
               .join('')}</div>`,
         )
-        .join('')}</div><p class="note">The line on each row is India as a whole. Tap a census row to see it on the maps. Connections, reach and ground come from Natural Earth and the map's height grid; people and homes from the 2011 census.</p></section>`;
+        .join('')}</div><p class="note">The line on each row is India as a whole. Tap a census row to see it on the maps. Connections, reach and ground come from Natural Earth and the map's height grid; people and homes from the 2011 census${S.its.every(it => it.type === 'state') ? '; economy from the RBI Handbook of Statistics 2025-26 (2024-25 figures)' : ''}.</p></section>`;
   }
 
   // ---------- Districts tab
@@ -661,7 +691,7 @@ export function createStudio(app) {
         pr = P.find(q => q[0] === k);
       return { k, all, scale, f: S.C.DM[k][2], v: S.its.map(it => (pr ? pr[3](it) : NaN)), fv: pr ? pr[4] : S.C.DM[k][2] };
     });
-    return `<div class="stctl"><div class="seg" role="group" aria-label="Measures">${Object.entries(SETS)
+    return `<div class="stctl"><div class="seg" role="group" aria-label="Measures">${Object.entries(SETS).filter(([, s]) => s.lay !== 0)
       .map(([k, q]) => `<button data-mset="${k}" aria-pressed="${S.mset === k}">${q.n}</button>`)
       .join('')}</div><span class="stsp"></span><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(S.its[0].name)}</span><span><i style="background:${B_COL}"></i>${esc(S.its[1].name)}</span></p></div>
       <div class="mxcols">${S.mx
@@ -1197,7 +1227,7 @@ export function createStudio(app) {
     $('spotBar')?.remove();
     root.insertAdjacentHTML(
       'beforeend',
-      `<div class="spotbar" id="spotBar" role="status"><span class="sbn">${its.map((it, i) => `<i style="background:${col(i)}"></i><b>${esc(it.name)}</b>`).join('<em>and</em>')}</span><button class="pill" id="sbBack">Back to Compare studio</button><button class="pill" id="sbX" aria-label="Clear the spotlight">Clear</button></div>`,
+      `<div class="spotbar" id="spotBar" role="status"><span class="sbn">${its.map((it, i) => `<i style="background:${col(i)}"></i><b>${esc(it.name)}</b>`).join('<em>and</em>')}</span><button class="pill" id="sbBack">Open in Compare studio</button><button class="pill" id="sbX" aria-label="Clear the spotlight">Clear</button></div>`,
     );
     const clear = () => {
       I.setSpotMany(null);
@@ -1252,7 +1282,7 @@ export function createStudio(app) {
       'beforeend',
       `<div class="studio" id="studio" role="dialog" aria-modal="true" aria-label="Compare studio">
         <div class="stin">
-        <header class="sttop"><button class="pill" id="stBack">${svgIcon('M15 5l-7 7 7 7')}Back<span class="stlong"> to the map</span></button><h1>Compare studio</h1><span class="stsp"></span><button class="pill" id="stSpotMap" aria-label="Spotlight these places on the main map">${svgIcon('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8')}<span class="stlong">Spotlight on map</span></button><button class="pill" id="stLink" aria-label="Copy link">${svgIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')}<span class="stlong">Copy link</span></button><button class="pill dark" id="stSave">${svgIcon('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}Save<span class="stlong"> as image</span></button></header>
+        <header class="sttop"><button class="pill" id="stBack">${svgIcon('M15 5l-7 7 7 7')}Back<span class="stlong"> to the map</span></button><h1>Compare studio</h1><span class="stsp"></span><button class="pill" id="stSpotMap" aria-label="Spotlight these places on the main map">${svgIcon('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8')}<span class="stlong">Spotlight on map</span></button><button class="pill" id="stWorld" aria-label="See both places on the world map at true size">${svgIcon('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18')}<span class="stlong">On the world</span></button><button class="pill" id="stLink" aria-label="Copy link">${svgIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')}<span class="stlong">Copy link</span></button><button class="pill dark" id="stSave">${svgIcon('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}Save<span class="stlong"> as image</span></button></header>
         <section class="stmatch" aria-label="The two places"></section>
         <p class="stverdict" id="stVerdict" hidden></p>
         <div class="sttabs" role="tablist" aria-label="Compare views">${TABS.map(([k, n]) => `<button role="tab" id="sttab_${k}" data-t="${k}" aria-controls="stPanel" aria-selected="false" tabindex="-1">${n}</button>`).join('')}</div>
@@ -1266,6 +1296,11 @@ export function createStudio(app) {
     $('stLink').onclick = () => app.share.copy({ studio: S.its.map(it => it.k).join(','), m: S.m, v: S.view, t: S.tab }, $('stLink'));
     $('stSave').onclick = saveImage;
     $('stSpotMap').onclick = () => spotOnMap(S.its.map(it => it.k));
+    $('stWorld').onclick = () => {
+      const ks = S.its.filter(it => it.type !== 'city').map(it => it.k);
+      close(true);
+      app.truesize.open(ks.join('|') || '');
+    };
     const tabs = [...P.querySelectorAll('.sttabs [role=tab]')];
     tabs.forEach((t, i) => {
       t.onclick = () => setTab(t.dataset.t);

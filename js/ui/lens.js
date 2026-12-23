@@ -617,41 +617,6 @@ export function createLens(app) {
       },
     ],
     [
-      'low',
-      'Low coastal land',
-      async () => {
-        const a = areaWhere(i => D.E[i] < 28),
-          r = rasterOf(i => (D.E[i] < 28 ? '#3f74b3' : null));
-        I.setMarks({ raster: { ...r, alpha: 0.75 }, legend: [['#3f74b3', 'Lowest height step (under ~28 m)', 'area']] });
-        I.home();
-        return `<p>About ${r100(a.a)} km² of India sits in this map’s lowest height step, under about 28 m: the Sundarbans and Ganga delta, the Rann of Kutch, the Kerala backwaters and the east coast deltas. Most exposed to storm surges and sea-level rise; the grid can’t show the first few metres.</p><div class="bars">${a.by
-          .slice(0, 8)
-          .map(
-            ([id, v]) =>
-              `<div><span>${esc(nm(id))}</span><s style="width:${(v / a.by[0][1]) * 100}%;background:#3f74b3"></s><b>${r100(v)}</b></div>`,
-          )
-          .join('')}</div><p class="lbl" style="margin-top:6px">Try Tools → Rising water for any level.</p>`;
-      },
-    ],
-    [
-      'dry',
-      'Where the water goes',
-      async () => {
-        const a6 = areaWhere(i => D.DSEA[i] === 6),
-          a7 = areaWhere(i => D.DSEA[i] === 7),
-          r = rasterOf(i => (D.DSEA[i] === 6 ? '#b07408' : D.DSEA[i] === 7 ? '#8a4f9e' : null));
-        I.setMarks({
-          raster: { ...r, alpha: 0.75 },
-          legend: [
-            ['#b07408', 'Never reaches the sea', 'area'],
-            ['#8a4f9e', 'Flows out across a land border', 'area'],
-          ],
-        });
-        fitB(66, 24, 98, 37);
-        return `<p>Rain on about ${r100(a6.a)} km² of India never reaches the sea: the high, cold lake basins of eastern Ladakh such as Pangong Tso, where water collects in salt lakes and evaporates.</p><p>Another ${r100(a7.a)} km² drains out of India across a land border, into Pakistan, Tibet or Myanmar, rather than to India's own coast.</p><p class="note">From this map's drainage model on its own outline; it shows where water flows, not how much rain falls.</p>`;
-      },
-    ],
-    [
       'ghats',
       'Western Ghats rain wall',
       async () => {
@@ -692,7 +657,7 @@ export function createLens(app) {
     ],
     [
       'index',
-      'Exposure score (a simple formula of my own)',
+      'A simple exposure score',
       async () => {
         I.home();
         return html_index();
@@ -772,8 +737,8 @@ export function createLens(app) {
   }
   function html() {
     return `<p class="qtext">Ten places that shape how exposed or protected India is, plus overlays measured on this map.</p>
-      <div class="lnums" role="group" aria-label="Places">${PLACES.map((p, k) => `<button data-s="${k}" aria-pressed="${k === step}" title="${esc(p.t)}">${k + 1}</button>`).join('')}</div>
-      <div id="lensBody" aria-live="polite"></div><p class="lbl">Overlays</p><div class="lover">${OVER.map(([k, t]) => `<button class="pill" data-o="${k}" aria-pressed="${k === over}">${t}</button>`).join('')}</div>
+      <div class="lplaces" role="group" aria-label="Places">${PLACES.map((p, k) => `<button data-s="${k}" aria-pressed="${k === step}"><b>${k + 1}</b><span>${esc(p.t)}</span><small>${esc(p.tag)}</small></button>`).join('')}</div>
+      <div id="lensBody" aria-live="polite"></div><p class="lbl">More maps</p><div class="lover">${OVER.map(([k, t]) => `<button class="pill" data-o="${k}" aria-pressed="${k === over}">${t}</button>`).join('')}</div>
       <p class="note">Physical geography and public facts; disputed areas follow this map’s outline. Lengths and areas are measured on simplified lines and a ~9 km grid.</p>`;
   }
   async function show(k) {
@@ -785,16 +750,22 @@ export function createLens(app) {
       body = $('lensBody');
     body.innerHTML = '<p class="note">Measuring…</p>';
     await new Promise(r => setTimeout(r, 20));
-    body.innerHTML = `<div class="tour"><p class="sk">${k + 1} / ${PLACES.length} · ${esc(p.tag)}</p><h4>${esc(p.t)}</h4>${p.go()}<div class="row"><button class="pill" id="lPrev"${k ? '' : ' disabled'}>‹ Back</button><button class="pill dark" id="lNext">${k < PLACES.length - 1 ? 'Next ›' : 'Finish'}</button></div></div>`;
+    body.innerHTML = `<div class="tour"><p class="sk">${k + 1} / ${PLACES.length} · ${esc(p.tag)}</p><h4>${esc(p.t)}</h4>${p.go()}<div class="row"><button class="pill" id="lPrev"${k ? '' : ' disabled'}>‹ Back</button><button class="pill dark" id="lNext">${k < PLACES.length - 1 ? 'Next ›' : 'Finish'}</button><button class="link" id="lAll">All ten places</button></div></div>`;
+    // while a place is open the list folds away; "All ten places" brings it back
+    const list = panel?.querySelector('.lplaces'),
+      done = () => (restore(), (step = -1), refreshBtns(), I.setMarks(null), I.home(), (body.innerHTML = ''), list && (list.hidden = false));
+    if (list) list.hidden = true;
     $('lPrev').onclick = () => show(k - 1);
-    $('lNext').onclick = () =>
-      k < PLACES.length - 1 ? show(k + 1) : (restore(), (step = -1), refreshBtns(), I.setMarks(null), I.home(), (body.innerHTML = ''));
+    $('lNext').onclick = () => (k < PLACES.length - 1 ? show(k + 1) : done());
+    $('lAll').onclick = done;
   }
   async function overlay(k) {
     restore();
     over = k;
     step = -1;
     refreshBtns();
+    const ls = panel?.querySelector('.lplaces');
+    if (ls) ls.hidden = false;
     const body = $('lensBody'),
       o = OVER.find(x => x[0] === k);
     body.innerHTML = '<p class="note">Measuring…</p>';
@@ -811,7 +782,7 @@ export function createLens(app) {
           clearTimeout(bindIndex.t);
           bindIndex.t = setTimeout(async () => {
             const keep = document.activeElement?.dataset?.w;
-            $('lensBody').querySelector('.tour').innerHTML = `<h4>Exposure score (a simple formula of my own)</h4>${html_index()}`;
+            $('lensBody').querySelector('.tour').innerHTML = `<h4>A simple exposure score</h4>${html_index()}`;
             bindIndex();
             if (keep) panel.querySelector(`[data-w=${keep}]`)?.focus();
           }, 120);

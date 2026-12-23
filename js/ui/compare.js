@@ -608,11 +608,26 @@ export function createCompare(app) {
     list.sort((a, b) => b[1] - a[1]);
     return list.length ? ['d:' + list[0][0], 'd:' + list.at(-1)[0]] : [];
   }
+  // states by an economy measure (RBI handbook); big states only for "richest and poorest" so tiny territories don't win
+  const SMALL = ['Delhi', 'Chandigarh', 'Puducherry', 'Andaman & Nicobar', 'Goa', 'Sikkim'];
+  const econSorted = k =>
+    app.econ?.ready()
+      ? [...app.econ.values(k)].filter(([id]) => k !== 'epc' || !SMALL.includes(nm(id))).sort((a, b) => b[1] - a[1])
+      : [];
+  const econPair = k => {
+    const v = econSorted(k);
+    return v.length ? [v[0][0], v.at(-1)[0]] : [];
+  };
+  const econTop = (k, n) => econSorted(k).slice(0, n).map(q => q[0]);
   const PRESETS = [
     ['Zones', 'North and South zones', () => ['g:zone-north', 'g:zone-south']],
     ['Zones', 'Four zones', () => ['g:zone-north', 'g:zone-central', 'g:zone-east', 'g:zone-south']],
     ['Zones', 'Seven Sisters and South India', () => ['g:seven-sisters', 'g:south']],
     ['Zones', 'Himalaya and Western Ghats states', () => ['g:himalayan', 'g:ghats']],
+    ['Economy', 'Richest and poorest per person', () => econPair('epc')],
+    ['Economy', 'Fastest and slowest growing', () => econPair('egr')],
+    ['Economy', 'Biggest economies', () => econTop('esdp', 4)],
+    ['Economy', 'Most farming, most industry', () => [...econTop('eagri', 1), ...econTop('eind', 1)]],
     ['Districts', 'Most and least literate', () => extremes(r => H().RATE.lit(r))],
     ['Districts', 'Most and least crowded', () => extremes((r, q) => r.pop / q.area)],
     ['Districts', 'Best and worst for toilets', () => extremes(r => r.toilet)],
@@ -941,35 +956,52 @@ export function createCompare(app) {
       )
       .join('');
     const cities = its.filter(it => it && it.type === 'city'),
-      tools = `<div class="cmptools"><button class="pill" id="cmpDraw"${n >= 4 ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 17c3-9 13-12 16-6s-6 9-9 6 1-7 5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Draw an area</button>${
+      tools = `<div class="cmptools"><button class="link" id="cmpDraw"${n >= 4 ? ' disabled' : ''}>or draw an area on the map</button>${
         cities.length && n < 4
           ? `<span class="arnd">Area around ${cities.map(c => `<button class="pill" data-around="${c.i}">${esc(c.name)}</button>`).join('')}<select id="cmpRad" aria-label="Distance around the city">${[25, 50, 100, 200].map(r => `<option value="${r}"${r === rad ? ' selected' : ''}>${r} km</option>`).join('')}</select></span>`
           : ''
       }</div>`;
     return `<div class="cmppick">${chips ? `<div class="cmpchips">${chips}</div>` : ''}<div class="cmpadd"><input id="cmpQ" type="search" role="combobox" aria-expanded="false" aria-controls="cmpList" aria-autocomplete="list" autocomplete="off" aria-label="Add a state, zone, district or city" placeholder="${n >= 4 ? 'Remove one to add another' : n ? 'Add another, or tap the map' : 'Type a place, or tap the map'}"${n >= 4 ? ' disabled' : ''}><ul id="cmpList" role="listbox" aria-label="Matches" hidden></ul></div>${tools}</div>`;
   }
-  function presetsHTML() {
+  // the chosen state's land neighbours, longest shared border first (up to three)
+  function neighboursOf(id) {
+    return (I.facts(0, id)?.share || [])
+      .map(([n]) => D.names.indexOf(n) + 1)
+      .filter(k => k > 0 && I.feat[0].get(k) && (I.facts(0, k)?.area || 0) > 3000) // leave out tiny enclaves such as Mahe
+      .slice(0, 3);
+  }
+  function presetsHTML(its = []) {
     const g = d3.group(
-      PRESETS.map((p, i) => [p, i]),
-      q => q[0][0],
-    );
-    return `<div class="cmppre">${[...g]
-      .map(([grp, ps]) => `<div><span>${esc(grp)}</span>${ps.map(([p, i]) => `<button class="pill" data-pre="${i}">${esc(p[1])}</button>`).join('')}</div>`)
-      .join('')}<div><span>Or</span><button class="pill dark" data-surprise>Surprise me</button></div></div>`;
+        PRESETS.map((p, i) => [p, i]),
+        q => q[0][0],
+      ),
+      st = its.find(it => it.type === 'state'),
+      nb = st ? neighboursOf(st.ids[0]) : [],
+      mine = st && nb.length ? `<div class="cpg"><p class="cpgh">For ${esc(st.name)}</p><div class="cpgb"><button class="pill" data-nb="${[st.ids[0], ...nb].join(',')}">${esc(st.name)} and its neighbours</button></div></div>` : '';
+    return `<div class="cmppre"><p class="cmpqh">Quick picks</p>${mine}${[...g]
+      .map(([grp, ps]) => `<div class="cpg"><p class="cpgh">${esc(grp)}</p><div class="cpgb">${ps.map(([p, i]) => `<button class="pill" data-pre="${i}">${esc(p[1])}</button>`).join('')}</div></div>`)
+      .join('')}<div class="cpg"><div class="cpgb"><button class="pill surp" data-surprise>Surprise me</button></div></div></div>`;
   }
   function html(cmp) {
     const its = listOf(cmp);
-    const seg = `<div class="seg cmpmode" role="group" aria-label="Compare"><button data-cm="side" aria-pressed="${mode === 'side'}">Side by side</button><button data-cm="inside" aria-pressed="${mode === 'inside'}">Inside: districts</button><button data-cm="diff" aria-pressed="${mode === 'diff'}">Difference map</button></div>`;
-    const fold = `<details class="cmpqp"><summary>Quick picks</summary>${presetsHTML()}</details>`,
-      top = `<button class="stentry" id="cmpTwo"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>Open Compare studio</b><small>${its.length >= 2 ? esc(its[0].name + ' and ' + its[1].name) + ' on a full page, side by side' : 'Two places on a full page: maps side by side, true size and insights'}</small></span><i aria-hidden="true">›</i></button>` + `<button class="stentry light" id="cmpMatrix"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>India matrix</b><small>Homes and people in every district, one small map each</small></span><i aria-hidden="true">›</i></button>` + seg + picker(cmp) + (why ? `<p class="cmpwhy">${esc(why)}</p>` : '');
+    const seg = `<p class="cmpqh">How to compare</p><div class="seg cmpmode" role="group" aria-label="How to compare"><button data-cm="side" aria-pressed="${mode === 'side'}">Side by side</button><button data-cm="inside" aria-pressed="${mode === 'inside'}">Inside: districts</button><button data-cm="diff" aria-pressed="${mode === 'diff'}">Difference map</button></div>`;
+    const fold = `<details class="cmpqp"><summary>Quick picks</summary>${presetsHTML(its)}</details>`,
+      studio = `<button class="stentry" id="cmpTwo"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>Open Compare studio</b><small>${its.length >= 2 ? esc(its[0].name + ' and ' + its[1].name) + ' on a full page, side by side' : 'Two places on a full page: maps side by side, true size and insights'}</small></span><i aria-hidden="true">›</i></button>`,
+      // first the places, then how to compare them (once there is something to compare), then the full-page studio
+      top =
+        `<p class="cmpintro">Pick two to four places: states, zones, districts or cities. Or tap them on the map.</p>` +
+        picker(cmp) +
+        (why ? `<p class="cmpwhy">${esc(why)}</p>` : '') +
+        (its.length ? seg : '') +
+        (its.length >= 2 ? studio : `<p class="actl"><button class="link" id="cmpTwo">Or open the full-page Compare studio</button></p>`);
     if (mode === 'diff') {
-      if (!its.length) return top + presetsHTML() + '<p class="note">Choose a place to measure every district against: a state, zone, district, city or an area you draw.</p>';
+      if (!its.length) return top + presetsHTML(its) + '<p class="note">Choose a place to measure every district against: a state, zone, district, city or an area you draw.</p>';
       if (!ready) return top + '<p class="note">Loading districts…</p>';
       return top + diffHTML(its[0]);
     }
     if (mode === 'inside') {
       const ar = its.filter(areal);
-      if (!ar.length) return top + presetsHTML() + '<p class="note">Choose one state or zone to compare its districts, or several to compare their districts together.</p>';
+      if (!ar.length) return top + presetsHTML(its) + '<p class="note">Choose one state or zone to compare its districts, or several to compare their districts together.</p>';
       if (!ready) return top + '<p class="note">Loading districts…</p>';
       return (
         top +
@@ -982,8 +1014,8 @@ export function createCompare(app) {
     if (its.length < 2)
       return (
         top +
-        presetsHTML() +
-        `<p class="note">Choose at least two, mixing any kinds: states, zones, districts or cities. Up to four. You can also tap states on the map.</p>${its.length === 1 && its[0].type === 'district' && ready ? twinHTML(its[0]) : ''}`
+        presetsHTML(its) +
+        `${its.length === 1 && its[0].type === 'district' && ready ? twinHTML(its[0]) : ''}`
       );
     if (needsDistricts(its) && !ready) return top + '<p class="note">Loading districts and cities…</p>';
     const tw = its.find(it => it.type === 'district');
@@ -1220,6 +1252,15 @@ export function createCompare(app) {
         }),
     );
     document.querySelectorAll('[data-add]').forEach(b => (b.onclick = () => (add(cmp, b.dataset.add), go())));
+    document.querySelectorAll('[data-nb]').forEach(
+      b =>
+        (b.onclick = () => {
+          const list = b.dataset.nb.split(',').map(Number);
+          mode = 'side';
+          for (let k = 0; k < 4; k++) cmp[k] = list[k] || 0;
+          go();
+        }),
+    );
     document.querySelectorAll('[data-pre]').forEach(
       b =>
         (b.onclick = async () => {

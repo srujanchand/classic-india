@@ -370,6 +370,7 @@ export function createAltViews(app) {
   }
   async function show(m, again, f) {
     makeRoom(m);
+    document.body.classList.toggle('altv', m !== 'map'); // the map's corner controls step aside
     if (EXT[m]) {
       if (mode === m && f == null) return;
       if (EXT[mode]) {

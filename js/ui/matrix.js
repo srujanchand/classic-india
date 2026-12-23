@@ -7,8 +7,10 @@ export const BLUE = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89']; // 
 export const SETS = {
   homes: { n: 'Homes', keys: ['elec', 'toilet', 'lpg', 'tap', 'phone'] },
   people: { n: 'People', keys: ['lit', 'gap', 'sex', 'dens', 'pop'] },
+  economy: { n: 'Economy', keys: ['epc', 'egr', 'esdp', 'eagri', 'eind', 'esvc'], lay: 0 },
 };
-export const SHORT = { elec: 'Electric light', toilet: 'Toilet at home', lpg: 'Cooking gas', tap: 'Tap water', phone: 'Phone', lit: 'Can read and write', gap: 'Reading gap', sex: 'Women per 1,000 men', dens: 'People per km²', pop: 'People' };
+export const SHORT = { elec: 'Electric light', toilet: 'Toilet at home', lpg: 'Cooking gas', tap: 'Tap water', phone: 'Phone', lit: 'Can read and write', gap: 'Reading gap', sex: 'Women per 1,000 men', dens: 'People per km²', pop: 'People', epc: 'Income per person', egr: 'Growth per person', esdp: 'Size of the economy', eagri: 'Share from farming', eind: 'Share from industry', esvc: 'Share from services' };
+const isE = k => SETS.economy.keys.includes(k); // state economy measures (RBI handbook)
 
 // round a break to two significant figures ending in 0 or 5 (57.3 → 55, 1,334 → 1,500, 9,898 → 10,000)
 const niceRound = q => {
@@ -43,8 +45,10 @@ export function createMatrix(app) {
   const baseT = (b, k, W, H) => ({ k, x: W / 2 - k * I.wx((b[0] + b[2]) / 2), y: H / 2 - k * I.wz((b[1] + b[3]) / 2) });
   const INDIA = [68, 6.5, 97.5, 37.2];
 
-  // every district's value for one measure
+  const meta = (C, k) => (isE(k) ? [app.econ.byKey[k][1], app.econ.byKey[k][3]] : [C.DM[k][0], C.DM[k][2]]);
+  // every district's value for one measure (or every state's, for the economy)
   function districtVals(C, m) {
+    if (isE(m)) return app.econ.values(m);
     const H = app.vfacts.helpers(),
       out = new Map();
     X.districts.forEach((d, k) => {
@@ -66,7 +70,7 @@ export function createMatrix(app) {
     cv.height = Math.round(H * dpr);
     const T = baseT(p.box, fitK(p.box, W, H), W, H),
       m = { anim: false, paths: [], polys: [], dots: [], text: [] };
-    m.choro = { lay: 1, vals: [...p.vals].map(([id, v]) => [id, p.scale(v)]) };
+    m.choro = { lay: p.lay ?? 1, vals: [...p.vals].map(([id, v]) => [id, p.scale(v)]) };
     if (p.ring) m.paths.push({ rings: p.ring, color: p.color, w: 2.5 });
     if (p.city) m.dots.push({ lo: p.city[0], la: p.city[1], color: p.color, r: 5 });
     for (const t of p.towns || []) {
@@ -97,14 +101,15 @@ export function createMatrix(app) {
   // hover: district name and value, through one shared tip element
   function bindHover(cv, p, tipEl, label) {
     cv.addEventListener('pointermove', e => {
-      if (!cv._T || !app.sr.ready(1)) return;
+      if (!cv._T) return;
       const r = cv.getBoundingClientRect(),
         [lo, la] = I.llAt(e.clientX - r.left, e.clientY - r.top, cv._T),
-        id = app.sr.idAt(1, lo, la),
+        lay = p.lay ?? 1,
+        id = app.sr.ready(lay) && app.sr.idAt(lay, lo, la),
         v = id && p.vals.get(id);
       if (!id || !Number.isFinite(v)) return (tipEl.hidden = true);
       const d = X.districts[id - 1];
-      tipEl.innerHTML = `<b>${esc(p.C.dname(d[0], d[1]))}</b><span>${esc(label)}<b>${esc(p.f(v))}</b></span>`;
+      tipEl.innerHTML = `<b>${esc(lay ? p.C.dname(d[0], d[1]) : app.D.names[id - 1])}</b><span>${esc(label)}<b>${esc(p.f(v))}</b></span>`;
       tipEl.hidden = false;
       const tr = tipEl.getBoundingClientRect();
       tipEl.style.transform = `translate(${Math.min(innerWidth - tr.width - 8, e.clientX + 14)}px,${e.clientY + 16 + tr.height > innerHeight ? e.clientY - tr.height - 12 : e.clientY + 16}px)`;
@@ -126,6 +131,7 @@ export function createMatrix(app) {
   // ---------- the India matrix page
   let M = null;
   const nat = (C, k) => {
+    if (isE(k)) return k === 'egr' ? app.econ.indiaG5(app.econ.Y) : app.econ.byKey[k][4]();
     const all = app.vfacts.helpers().CEN?.all;
     if (!all) return NaN;
     if (k === 'dens') return all.pop / app.vfacts.helpers().TOTAL;
@@ -142,6 +148,16 @@ export function createMatrix(app) {
         sub: 'Share of homes with each, by district (2011 boundaries). Each map has its own scale, in five even groups of districts.',
       };
     }
+    if (set === 'economy') {
+      const ec = app.econ,
+        v = [...ec.values('epc')].sort((a, b) => a[1] - b[1]),
+        lo = v[0],
+        hi = v[v.length - 1];
+      return {
+        title: `Income per person runs from ${ec.rs(lo[1])} in ${app.D.names[lo[0] - 1]} to ${ec.rs(hi[1])} in ${app.D.names[hi[0] - 1]}`,
+        sub: `State income in ${ec.fy(ec.Y)}: per person, growth after inflation over five years, size, and what it is made of. Each map has its own scale.`,
+      };
+    }
     const lit = districtVals(C, 'lit'),
       vals = [...lit.values()].sort((a, b) => a - b);
     return {
@@ -154,12 +170,12 @@ export function createMatrix(app) {
     return SETS[set].keys
       .map(k => {
         const vals = districtVals(C, k),
-          f = C.DM[k][2],
+          f = meta(C, k)[1],
           arr = [...vals].sort((a, b) => a[1] - b[1]);
         if (arr.length < 10) return '';
         const lo = arr[0],
           hi = arr[arr.length - 1],
-          nm = id => C.dname(X.districts[id - 1][0], X.districts[id - 1][1]);
+          nm = id => (isE(k) ? app.D.names[id - 1] : C.dname(X.districts[id - 1][0], X.districts[id - 1][1]));
         return `<li><b>${esc(SHORT[k])}:</b> from ${esc(f(lo[1]))} in ${esc(nm(lo[0]))} to ${esc(f(hi[1]))} in ${esc(nm(hi[0]))}.</li>`;
       })
       .join('');
@@ -167,7 +183,7 @@ export function createMatrix(app) {
   async function open(set = 'homes') {
     if (!SETS[set]) set = 'homes';
     const C = app.compare.parts();
-    await Promise.all([C.prep(), I.districts(), app.sr.load(1), app.vfacts.helpers().loadCensus()]);
+    await Promise.all([C.prep(), I.districts(), app.sr.load(1), app.sr.load(0), app.vfacts.helpers().loadCensus(), app.econ?.load()]);
     close(true);
     M = { set, C };
     const F = finding(C, set),
@@ -183,10 +199,10 @@ export function createMatrix(app) {
           <div class="mxgrid mx${SETS[set].keys.length}">${SETS[set].keys
             .map(k => {
               const v = nat(C, k);
-              return `<figure class="mxcell"><figcaption><b>${esc(SHORT[k])}</b>${Number.isFinite(v) ? `<span>India ${esc(C.DM[k][2](v))}</span>` : ''}</figcaption><div class="mxmap"><canvas id="mxc_${k}" role="img" aria-label="Map of India: ${esc(C.DM[k][0])} by district"></canvas></div><div class="mxleg" id="mxl_${k}"></div></figure>`;
+              return `<figure class="mxcell"><figcaption><b>${esc(SHORT[k])}</b>${Number.isFinite(v) ? `<span>India ${esc(meta(C, k)[1](v))}</span>` : ''}</figcaption><div class="mxmap"><canvas id="mxc_${k}" role="img" aria-label="Map of India: ${esc(meta(C, k)[0])} by ${SETS[set].lay === 0 ? 'state' : 'district'}"></canvas></div><div class="mxleg" id="mxl_${k}"></div></figure>`;
             })
             .join('')}${SETS[set].keys.length % 3 ? `<section class="mxcell mxnote"><h2>What stands out</h2><ul>${standout(C, set)}</ul></section>` : ''}</div>
-          <footer class="mxfoot"><p>Census of India 2011, district tables, on 2011 district boundaries. Crowding uses each district's land as measured on this map. Grey districts have no figures.</p><p><b>Classic India</b> · ${esc(date)}</p></footer>
+          <footer class="mxfoot"><p>${set === 'economy' ? `RBI Handbook of Statistics on the Indian Economy 2025-26, Tables 5–10 (National Statistics Office), ${app.econ.fy(app.econ.Y)}; Nagaland ${app.econ.fy(app.econ.Y - 1)}. Grey: no separate figures (Ladakh, Lakshadweep, Dadra and Nagar Haveli and Daman and Diu).` : "Census of India 2011, district tables, on 2011 district boundaries. Crowding uses each district's land as measured on this map. Grey districts have no figures."}</p><p><b>Classic India</b> · ${esc(date)}</p></footer>
         </div>
         <div class="sttip" id="mxTip" role="tooltip" hidden></div>
       </div>`,
@@ -194,9 +210,9 @@ export function createMatrix(app) {
     const list = [];
     for (const k of SETS[set].keys) {
       const vals = districtVals(C, k),
-        f = C.DM[k][2],
+        f = meta(C, k)[1],
         scale = niceScale([...vals.values()]),
-        p = { C, box: INDIA, vals, scale, f, towns: X.towns.filter(t => ['Delhi', 'Mumbai', 'Kolkata', 'Chennai', 'Bengaluru'].includes(t[0])) },
+        p = { C, box: INDIA, vals, scale, f, lay: SETS[set].lay ?? 1, towns: X.towns.filter(t => ['Delhi', 'Mumbai', 'Kolkata', 'Chennai', 'Bengaluru'].includes(t[0])) },
         cv = $('mxc_' + k);
       $('mxl_' + k).innerHTML = legendItems(scale, f)
         .map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`)
@@ -270,7 +286,7 @@ export function createMatrix(app) {
       if (Number.isFinite(v)) {
         g.font = `20px ${sans}`;
         g.fillStyle = '#6e665a';
-        g.fillText('India ' + M.C.DM[k][2](v), x + g.measureText(SHORT[k]).width + 40, y + 26);
+        g.fillText('India ' + meta(M.C, k)[1](v), x + g.measureText(SHORT[k]).width + 40, y + 26);
       }
       g.drawImage(off, x, y + 40, pw, ph);
       off.remove();
@@ -286,7 +302,7 @@ export function createMatrix(app) {
     });
     g.fillStyle = '#6e665a';
     g.font = `16px ${sans}`;
-    g.fillText('Census of India 2011, district tables, on 2011 district boundaries. Each map has its own scale, in five groups of districts with round breaks.', 48, Hc - 40);
+    g.fillText(M.set === 'economy' ? `RBI Handbook of Statistics 2025-26 (National Statistics Office), state income ${app.econ.fy(app.econ.Y)}. Each map has its own scale, in five groups of states with round breaks.` : 'Census of India 2011, district tables, on 2011 district boundaries. Each map has its own scale, in five groups of districts with round breaks.', 48, Hc - 40);
     g.font = `600 16px ${sans}`;
     g.fillText('Classic India', Wd - 160, Hc - 40);
     c.toBlob(b => b && I.save(b, `india-matrix-${M.set}.png`), 'image/png');

@@ -415,14 +415,42 @@ export function createRegions(app) {
     ['elec', 'Electric light', 'green'],
     ['density', 'People per km²', 'terra'],
   ];
+  // the spotlight box: this state's share of India, what its income is made of, and tools that work on it alone
   function spotHTML(id) {
-    return `<div class="spotbox"><p class="sub">Spotlight tools</p><div class="row"><button class="pill" id="spRidge">Ridgelines</button><button class="pill" id="spRelief">3D relief</button><button class="pill" id="spPoster">State poster</button></div>
-      <label class="tlbl" for="spMos">District mosaic (2011)</label><select id="spMos"><option value="">Choose a number…</option>${MOSAIC.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><div id="spBars"></div></div>`;
+    const nm = app.D.names[id - 1],
+      h = H(),
+      cen = h.CEN?.s.get(id),
+      all = h.CEN?.all,
+      ec = app.econ?.ready() ? app.econ.stat(nm) : null,
+      land = I.facts(0, id)?.area,
+      sdpAll = ec ? [...app.econ.values('esdp').values()].reduce((a, b) => a + b, 0) : 0,
+      pc = v => (v < 10 ? v.toFixed(1) : Math.round(v)) + '%',
+      shares = [
+        land && h.TOTAL ? ['land', (land / h.TOTAL) * 100] : null,
+        cen && all ? ['people (2011)', (cen.pop / all.pop) * 100] : null,
+        ec && sdpAll ? [`income (${app.econ.fy(ec.y)})`, (ec.sdp / sdpAll) * 100] : null,
+      ].filter(Boolean),
+      mx = Math.max(...shares.map(q => q[1]), 1),
+      mix = ec && Number.isFinite(ec.svc) ? [['Services', ec.svc, '#0a95a0'], ['Industry', ec.ind, '#b07408'], ['Farming', ec.farm, '#8a4f9e']] : null;
+    return `<div class="spotbox"><p class="sub">Spotlight on ${esc(nm)}</p>
+      ${shares.length ? `<p class="spq">Its share of India</p><div class="bars spsh">${shares.map(([k, v]) => `<div><span>${esc(k)}</span><s style="width:${Math.max(2, (v / mx) * 100)}%"></s><b>${pc(v)}</b></div>`).join('')}</div>` : ''}
+      ${mix ? `<p class="spq">What its income is made of</p><div class="spmix" role="img" aria-label="${mix.map(([k, v]) => `${k} ${Math.round(v)}%`).join(', ')}">${mix.map(([k, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join('')}</div><p class="spmixl">${mix.map(([k, v, c]) => `<span><i style="background:${c}"></i>${k} ${Math.round(v)}%</span>`).join('')}</p>` : ''}
+      <p class="spq">Tools for ${esc(nm)} alone</p><div class="row sptools"><button class="pill" id="spRelief">See in 3D</button><button class="pill" id="spRidge">Ridgelines</button><button class="pill" id="spNb">Compare with neighbours</button><button class="pill" id="spPoster">State poster</button></div>
+      <label class="tlbl" for="spMos">Colour its districts by (2011)</label><select id="spMos"><option value="">Choose a measure…</option>${MOSAIC.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><div id="spBars"></div></div>`;
   }
   function bindSpot(id) {
     $('spRidge') && ($('spRidge').onclick = () => app.alt.show('ridge', true, id));
     $('spRaised') && ($('spRaised').onclick = () => app.alt.show('raised', true, id));
     $('spRelief') && ($('spRelief').onclick = () => app.alt.show('relief', true, id));
+    $('spNb') &&
+      ($('spNb').onclick = () => {
+        const nb = (I.facts(0, id)?.share || [])
+          .map(([n]) => app.D.names.indexOf(n) + 1)
+          .filter(k => k > 0 && (I.facts(0, k)?.area || 0) > 3000)
+          .slice(0, 3);
+        I.setSpot(null);
+        app.vfacts.compareWith(id, [id, ...nb]);
+      });
     $('spPoster') &&
       ($('spPoster').onclick = () => {
         $('iPoster').click();
