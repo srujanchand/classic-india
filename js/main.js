@@ -1,0 +1,163 @@
+// Boot: load the data, then open the vector map of India. Everything is drawn in 2D with D3 on a canvas (SVG/PDF for print).
+import { CONFIG as cfg } from './config.js';
+import { loadDataset, makeGeo } from './core/data.js';
+import { buildHiRes } from './core/hires.js';
+import { createSR } from './core/srast.js';
+import { createTopo } from './core/topo.js';
+import { createInspector } from './ui/inspect.js';
+import { createVecFacts } from './ui/vecfacts.js';
+import { createPoster } from './ui/poster.js';
+import { createSearch } from './ui/search.js';
+import { createLayout } from './ui/layout.js';
+import { createAltViews } from './ui/altviews.js';
+import { createRegions } from './ui/regions.js';
+import { createPlay } from './ui/play.js';
+import { createLens } from './ui/lens.js';
+import { createCompare } from './ui/compare.js';
+import { createStudio } from './ui/studio.js';
+import { createCityLens } from './ui/citylens.js';
+import { createMatrix } from './ui/matrix.js';
+import { createMapPlus } from './ui/mapplus.js';
+import { createPrisms } from './ui/prisms.js';
+import { createRelief } from './ui/relief3d.js';
+
+const $ = id => document.getElementById(id);
+const loadTxt = $('loadTxt'),
+  loadBar = $('loadBar');
+const quips = ['Drawing the coast…', 'Tracing the rivers…', 'Laying out the states…', 'Measuring the borders…'];
+let qi = 0;
+const qt = setInterval(() => {
+  loadTxt.textContent = quips[++qi % quips.length];
+}, 1400);
+const progress = f => {
+  f = Math.min(0.98, f);
+  loadBar.style.width = f * 100 + '%';
+  $('loadFill').setAttribute('y', (330 * (1 - f)).toFixed(1));
+};
+
+try {
+  const Xp = fetch('data/extra.json')
+    .then(r => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+  const Tp = fetch('data/borders.topo.json').then(r => {
+    if (!r.ok) throw new Error('borders ' + r.status);
+    return r.json();
+  });
+  const D = await loadDataset(cfg.dataUrl, progress);
+  // every border comes from one vector source: India's official outline, the states (each shared border stored once), the lines of actual control
+  const topo = createTopo(await Tp),
+    polys = g => (g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []);
+  D.border = topo.features('outline').flatMap(f => polys(f.geometry));
+  D.states = topo.mesh('states', (a, b) => a !== b);
+  D.defacto = topo.features('defacto').map(f => [f.properties.n, f.geometry.coordinates]);
+  const geo = makeGeo(D, cfg);
+  const app = { cfg, D, geo, topo, X: Object.assign({ towns: [], districts: [], statePts: [], defacto: [] }, await Xp) };
+  app.sr = createSR(app);
+  app.sr.load(0);
+  app.hires = buildHiRes(D, geo, cfg, innerWidth < 700 ? 3 : 4); // a smoother height surface for relief, contours and the tools
+  app.inspect = createInspector(app);
+  app.vfacts = createVecFacts(app);
+  app.poster = createPoster(app);
+  // links: the address remembers the open fact or state, so it can be shared (#fact=… or #state=…)
+  app.share = {
+    set(o) {
+      try {
+        history.replaceState(null, '', o ? '#' + new URLSearchParams(o) : location.pathname + location.search);
+      } catch (e) {}
+    },
+    async copy(o, btn) {
+      this.set(o);
+      const url = location.href,
+        done = t => {
+          if (btn) {
+            const w = btn.textContent;
+            btn.textContent = t;
+            setTimeout(() => {
+              btn.textContent = w;
+            }, 1600);
+          }
+        };
+      try {
+        await navigator.clipboard.writeText(url);
+        done('Copied');
+      } catch (e) {
+        window.prompt('Copy this link:', url);
+      }
+    },
+  };
+  createLayout(app);
+  app.alt = createAltViews(app);
+  app.regions = createRegions(app);
+  app.play = createPlay(app);
+  app.lens = createLens(app);
+  app.compare = createCompare(app);
+  app.city = createCityLens(app);
+  app.matrix = createMatrix(app);
+  app.mapplus = createMapPlus(app);
+  app.studio = createStudio(app);
+  app.prisms = createPrisms(app);
+  app.relief = createRelief(app);
+  createSearch(app);
+  (window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => app.vfacts.preload(), { timeout: 2500 }); // facts and census after the first view
+  $('brandBtn').addEventListener('click', () => app.inspect.home());
+  clearInterval(qt);
+  progress(1);
+  await app.inspect.show();
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('studio')) {
+    await app.vfacts.preload();
+    await app.sr.load(0);
+    await app.studio.open(h.get('studio').split(',').map(v => (/^\d+$/.test(v) ? +v : v)), h.get('m') || 'lit', h.get('v') || 'side', h.get('t') || 'overview');
+  } else if (h.get('matrix')) {
+    await app.vfacts.preload();
+    await app.sr.load(0);
+    await app.matrix.open(h.get('matrix'));
+  } else if (h.get('fact')) app.vfacts.showFact(h.get('fact'));
+  else if (h.get('cmp')) {
+    await app.vfacts.preload();
+    await app.sr.load(0);
+    const ids = h
+      .get('cmp')
+      .split(',')
+      .map(v => (/^\d+$/.test(v) ? +v : v))
+      .filter(v => (typeof v === 'string' ? /^[gdcar]:/.test(v) && app.compare.item(v) : app.inspect.feat[0].get(v)));
+    if (ids.length) {
+      if (h.get('in')) await app.compare.setMode('inside', h.get('in'));
+      else if (h.get('diff')) await app.compare.setMode('diff', h.get('diff'));
+      app.setMode?.('tools');
+      app.vfacts.compareWith(ids[0], ids);
+    }
+  } else if (h.get('region')) {
+    await app.vfacts.preload();
+    await app.sr.load(0);
+    app.regions.show(h.get('region'));
+  } else if (+h.get('dist')) {
+    await Promise.all([app.inspect.districts(), app.sr.load(1)]);
+    const id = +h.get('dist'),
+      f = app.inspect.feat[1]?.get(id);
+    if (f) {
+      app.inspect.select({ lay: 1, id });
+      const [[a, b], [c, d]] = window.d3.geoBounds(f);
+      app.inspect.fitBounds(a, b, c, d, 0.2, 0);
+    }
+  } else if (+h.get('state') && app.inspect.feat[0].get(+h.get('state'))) {
+    await app.sr.load(0);
+    app.inspect.select({ lay: 0, id: +h.get('state') });
+    app.inspect.zoomFeat(app.inspect.feat[0].get(+h.get('state')));
+  }
+  // the view and the shading, from a shared link (#at=lon,lat,zoom&shade=key)
+  if (h.get('shade') && !h.get('studio') && !h.get('matrix')) {
+    await app.vfacts.preload();
+    await app.mapplus.set(h.get('shade'), true);
+  }
+  if (h.get('at') && !h.get('studio') && !h.get('matrix')) {
+    await new Promise(r => setTimeout(r, 750));
+    app.mapplus.goAt(h.get('at'));
+  }
+  $('load').classList.add('gone');
+  setTimeout(() => $('load').remove(), 600);
+} catch (err) {
+  clearInterval(qt);
+  console.error(err);
+  loadTxt.textContent = 'Sorry, the map could not load. Please reload the page.';
+}
