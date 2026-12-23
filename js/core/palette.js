@@ -2,12 +2,12 @@
 //   Water is the only blue on the map. Terracotta means "this is selected". Each data topic has its own hue.
 // The five-step ramps run light to dark in even steps, one hue each, and stay readable with red-green colour blindness.
 export const MAP = {
-  sea: '#c6dfe9',
-  land: '#fffdf9', // India
-  neighbour: '#eeeae6',
+  sea: '#bfe0ef',
+  land: '#ffffff', // India
+  neighbour: '#eaecef',
   water: '#2f78a8', // rivers, coasts, sea names
-  ink: '#2a1a21',
-  select: '#c2185b',
+  ink: '#18181b',
+  select: '#f0483e',
 };
 export const RAMPS = {
   money: ['#dcefd9', '#a9d3a5', '#6cb06c', '#33823f', '#12522a'], // income, growth, what the economy is made of
