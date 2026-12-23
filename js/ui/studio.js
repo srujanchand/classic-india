@@ -8,7 +8,7 @@
 // Link: #studio=a,b&m=lit&v=side&t=overview
 import { fmt, esc, people } from '../core/stats.js';
 import { DIMS, fmtOf } from './citylens.js';
-import { niceScale, legendItems, SETS, SHORT } from './matrix.js';
+import { niceScale, legendItems, colourBar, SETS, SHORT } from './matrix.js';
 import { RAMPS } from '../core/palette.js';
 
 export function createStudio(app) {
@@ -702,9 +702,7 @@ export function createStudio(app) {
               (it, i) =>
                 `<figure class="mxcell" style="--c:${col(i)};--t:${i ? '#7a5205' : '#6b3a7c'}"><figcaption><b>${esc(it.name)}</b>${Number.isFinite(c.v[i]) ? `<span>${esc(c.fv(c.v[i]))}</span>` : ''}</figcaption><div class="mxmap"><canvas id="smx_${j}_${i}" role="img" aria-label="${esc(it.name)}: ${esc(S.C.DM[c.k][0])} by district${Number.isFinite(c.v[i]) ? ', ' + esc(c.fv(c.v[i])) + ' overall' : ''}"></canvas></div></figure>`,
             )
-            .join('')}</div><div class="mxleg">${legendItems(c.scale, c.f)
-            .map(([cc, t]) => `<span><i style="background:${cc}"></i>${esc(t)}</span>`)
-            .join('')}</div></section>`,
+            .join('')}</div><div class="mxleg">${colourBar(c.scale, c.f)}</div></section>`,
         )
         .join('')}</div>
       <p class="note">Each column shares one colour scale, so the two places can be compared panel by panel. Breaks are rounded from five even groups of the districts shown. The three biggest towns in each view are named. Hover or tap a district for its figure.</p>`;

@@ -1,6 +1,7 @@
 // Facts from the vectors: border records worth knowing, each one shown on the map when tapped; a five-question quiz
 // built from the same numbers; and a data check that finds slivers, crumbs and places where two coastlines disagree.
 // Every number is measured on this map's simplified borders, and says so.
+import { niceScale, colourBar } from './matrix.js';
 import { fmt, esc, people } from '../core/stats.js';
 import { RAMPS, rampFor } from '../core/palette.js';
 
@@ -1538,26 +1539,19 @@ export function createVecFacts(app) {
         .map(([id, r]) => [id, fn(r, id)])
         .filter(([, v]) => Number.isFinite(v)),
       f1 = opt.fmt || (v => Math.round(v) + '%');
-    let col, legend;
+    let col;
     if (key === 'sex') {
-      const q = d3.scaleThreshold(SEXT, SEXC);
-      col = q;
-      legend = SEXC.map((c, i) => [c, i === 0 ? `under ${SEXT[0]}` : i === 4 ? `${SEXT[3]} or more` : `${SEXT[i - 1]}–${SEXT[i]}`, 'area']);
-    } else {
-      const R = rampFor(key),
-        q = d3.scaleQuantile(
-          vals.map(v => v[1]),
-          R,
-        ),
-        th = q.quantiles();
-      col = q;
-      legend = R.map((c, i) => [
-        c,
-        i === 0 ? `under ${f1(th[0])}` : i === 4 ? `${f1(th[3])} or more` : `${f1(th[i - 1])}–${f1(th[i])}`,
-        'area',
-      ]);
-    }
-    I.setMarks({ choro: { lay: 1, vals: vals.map(([id, v]) => [id, col(v)]) }, legend: [['#0000', opt.title || '', 'area'], ...legend] });
+      col = d3.scaleThreshold(SEXT, SEXC);
+      col.breaks = SEXT;
+    } else
+      col = niceScale(
+        vals.map(v => v[1]),
+        rampFor(key),
+      );
+    I.setMarks({
+      choro: { lay: 1, vals: vals.map(([id, v]) => [id, col(v)]) },
+      legendHTML: `<span class="keybar"><b>${esc(opt.title || '')}</b>${colourBar(col, key === 'sex' ? v => v : f1)}</span>`,
+    });
     if (opt.state) fitF([I.feat[0].get(opt.state)]);
     else ALL();
     return { vals, col, f1 };
@@ -1582,8 +1576,7 @@ export function createVecFacts(app) {
       sorted = k => [...ec.values(k)].sort((a, b) => b[1] - a[1]),
       shade = k => () => {
         I.setMarks(null);
-        app.mapplus?.set(k);
-        ALL();
+        app.mapplus?.set(k).then(() => I.home(500)); // after the key is up, so India fits beside it
       },
       pc = sorted('epc'),
       gr = sorted('egr'),
@@ -3223,6 +3216,11 @@ export function createVecFacts(app) {
     },
     open: () => openTab('facts'),
     openTab,
+    // Learn, on one topic
+    openGroup: g => {
+      grp = g;
+      return openTab('facts');
+    },
     openTool,
     close: closeF,
     compute,

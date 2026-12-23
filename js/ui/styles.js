@@ -85,7 +85,7 @@ export function createStyles(app) {
   }
   function sync() {
     const k = now();
-    grid.querySelectorAll('.stylecard').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === k)));
+    grid.querySelectorAll('.stylecard').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === k && !app.mapplus.current())));
     panel.querySelectorAll('.show').forEach(b => b.setAttribute('aria-checked', String(isOn(SHOW.find(s => s.k === b.dataset.show)))));
     picks();
   }
@@ -96,7 +96,7 @@ export function createStyles(app) {
   app.onShade = k => {
     const t = k && M.find(m => m[1].some(q => q[0] === k));
     if (t) topic = t[0];
-    picks();
+    sync();
   };
   panel.addEventListener('click', e => {
     e.stopPropagation(); // the pick list is redrawn on click; the panel must not think the click came from outside
@@ -105,14 +105,20 @@ export function createStyles(app) {
     const d = b.dataset;
     if (b.id === 'msX') shut();
     else if (b.id === 'msClear') app.mapplus.set(null);
-    else if (d.style) apply(d.style);
+    else if (d.style) {
+      app.mapplus.set(null); // looks and layers belong to the normal map
+      apply(d.style);
+    }
     else if (d.topic) {
       topic = d.topic;
       picks();
     } else if (d.pick) {
       app.mapplus.set(app.mapplus.current() === d.pick ? null : d.pick);
       if (phone()) shut();
-    } else if (d.show) toggle(d.show, b.getAttribute('aria-checked') !== 'true');
+    } else if (d.show) {
+      if (app.mapplus.current()) app.mapplus.set(null);
+      toggle(d.show, b.getAttribute('aria-checked') !== 'true');
+    }
   });
 
   // ---- pictures: India drawn small in each look, made once, the first time the panel opens

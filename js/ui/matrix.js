@@ -35,6 +35,18 @@ export const legendItems = (sc, f) => {
   return sc.range().map((c, i) => [c, i === 0 ? `under ${f(b[0])}` : i === b.length ? `${f(b[b.length - 1])}+` : `${f(b[i - 1])}–${f(b[i])}`]);
 };
 
+// short tick labels: the first carries the unit, the rest only the number (₹1.5 lakh, 2, 2.5, 3.5)
+export const ticks = (sc, f) => {
+  const t = (sc.breaks || []).map(b => String(f(b)).replace(/(\.\d*?)0+(?=\D|$)/, '$1').replace(/\.(?=\D|$)/, '')),
+    unit = s => s.replace(/[\d.,]+/, '#');
+  return t.map((s, i) => (i && unit(s) === unit(t[0]) ? s.match(/[\d.,]+/)[0] : s));
+};
+// the key as one joined bar, with the breaks written under the joins
+export const colourBar = (sc, f, none) =>
+  `<span class="cbar"><span class="cbk">${sc.range().map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="cbt">${ticks(sc, f)
+    .map((t, i) => `<b style="left:${((i + 1) / sc.range().length) * 100}%">${t.replace(/</g, '&lt;')}</b>`)
+    .join('')}</span></span>${none ? '<span class="cbn"><i></i>No figures</span>' : ''}`;
+
 export function createMatrix(app) {
   const d3 = window.d3,
     I = app.inspect,
@@ -214,9 +226,7 @@ export function createMatrix(app) {
         scale = niceScale([...vals.values()], rampFor(k)),
         p = { C, box: INDIA, vals, scale, f, lay: SETS[set].lay ?? 1, towns: X.towns.filter(t => ['Delhi', 'Mumbai', 'Kolkata', 'Chennai', 'Bengaluru'].includes(t[0])) },
         cv = $('mxc_' + k);
-      $('mxl_' + k).innerHTML = legendItems(scale, f)
-        .map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`)
-        .join('');
+      $('mxl_' + k).innerHTML = colourBar(scale, f);
       bindHover(cv, p, $('mxTip'), SHORT[k]);
       M[k] = p;
       list.push([cv, p]);

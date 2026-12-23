@@ -3,7 +3,7 @@
 // One renderer draws the screen and the poster PNG; one SVG writer makes the SVG and the PDF.
 import { createTerrain } from './terrain.js';
 import { fmt, esc } from '../core/stats.js';
-import { MAP } from '../core/palette.js';
+import { MAP, QUIET } from '../core/palette.js';
 import { createTopo } from '../core/topo.js';
 
 export function createInspector(app) {
@@ -408,7 +408,7 @@ export function createInspector(app) {
     nb = null; // the neighbours in their own colours, while that section is open
   let world = null,
     worldQ = null;
-  const NEARBY = [['PAKISTAN', 68.6, 28.4], ['CHINA', 90.5, 33.6], ['NEPAL', 83.6, 28.45], ['BHUTAN', 90.45, 27.45], ['BANGLADESH', 89.6, 24.1], ['MYANMAR', 96, 21.6], ['SRI LANKA', 80.75, 7.5], ['AFGHANISTAN', 65.6, 33.6], ['IRAN', 57, 31.5], ['THAILAND', 101, 16.2], ['OMAN', 56.6, 20.6], ['INDONESIA', 98.6, 2.6], ['MALDIVES', 73.4, 3.1]];
+  const NEARBY = [['Pakistan', 68.6, 28.4], ['China', 90.5, 33.6], ['Nepal', 83.6, 28.45], ['Bhutan', 90.45, 27.45], ['Bangladesh', 89.6, 24.1], ['Myanmar', 96, 21.6], ['Sri Lanka', 80.75, 7.5], ['Afghanistan', 65.6, 33.6], ['Iran', 57, 31.5], ['Thailand', 101, 16.2], ['Oman', 56.6, 20.6], ['Indonesia', 98.6, 2.6], ['Maldives', 73.4, 3.1]];
   const loadWorld = () =>
     (worldQ ??= fetch('data/world.topo.json')
       .then(r => r.json())
@@ -430,10 +430,13 @@ export function createInspector(app) {
       })
       .catch(() => {}));
   function render(g, T, W, H, o = {}) {
-    const lw = w => w / T.k;
+    const lw = w => w / T.k,
+      quiet = !!(shade || marks?.choro), // a data map: white sea, plain neighbours, no rivers or roads
+      sea = quiet ? QUIET.sea : SEA,
+      neigh = quiet ? QUIET.neighbour : NEIGH;
     g.save();
     g.setTransform(o.s, 0, 0, o.s, 0, 0);
-    g.fillStyle = SEA;
+    g.fillStyle = sea;
     g.fillRect(0, 0, W, H);
     g.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
     g.lineJoin = g.lineCap = 'round';
@@ -443,7 +446,7 @@ export function createInspector(app) {
       g.setLineDash(dash ? dash.map(lw) : []);
       g.stroke(p);
     };
-    if (L.relief && relief)
+    if (L.relief && relief && !quiet)
       for (const m of Gm.isobaths) line(m.p, m.v >= 1000 && m.v % 1000 === 0 ? 0.8 : 0.6, `rgba(47,120,168,${(m.v === 200 ? 0.5 : 0.28) * (o.print || 111 / T.k < 3 ? 1 : 0.55)})`);
     const bx0 = wx(BOX[0]),
       bx1 = wx(BOX[1]),
@@ -458,7 +461,7 @@ export function createInspector(app) {
         iz1 = wz(q[2]),
         f = 3 * geo.KX,
         m = 1,
-        rgb = `${parseInt(SEA.slice(1, 3), 16)},${parseInt(SEA.slice(3, 5), 16)},${parseInt(SEA.slice(5, 7), 16)}`,
+        rgb = `${parseInt(sea.slice(1, 3), 16)},${parseInt(sea.slice(3, 5), 16)},${parseInt(sea.slice(5, 7), 16)}`,
         edge = (ax, ay, ex, ey, x, y, w, h) => {
           const gr = g.createLinearGradient(ax, ay, ex, ey);
           gr.addColorStop(0, `rgba(${rgb},1)`);
@@ -474,11 +477,11 @@ export function createInspector(app) {
       out.rect(-400, -400, 800, 800);
       out.rect(bx0 + 0.02, bz0 + 0.02, bx1 - bx0 - 0.04, bz1 - bz0 - 0.04);
       g.clip(out, 'evenodd');
-      g.fillStyle = NEIGH;
+      g.fillStyle = neigh;
       g.fill(world, 'evenodd');
       g.restore();
     }
-    g.fillStyle = NEIGH;
+    g.fillStyle = neigh;
     g.fill(P.land, 'evenodd');
     if (nb) {
       // drawn before India, so land inside India's outline is never covered. Near India the finer coast trims the simpler shapes.
@@ -573,8 +576,25 @@ export function createInspector(app) {
         line(region.p, 2.6, region.color || '#f0483e');
       }
     }
+    // places with no figures show as light stripes, so white never looks like a low value
+    const stripes = () => {
+      g.save();
+      g.clip(P.border, 'evenodd');
+      g.setTransform(o.s, 0, 0, o.s, 0, 0);
+      g.strokeStyle = QUIET.hatch;
+      g.lineWidth = 1;
+      g.setLineDash([]);
+      g.beginPath();
+      for (let x = -H; x < W; x += 6) {
+        g.moveTo(x, H);
+        g.lineTo(x + H, 0);
+      }
+      g.stroke();
+      g.restore();
+    };
     // a coloured map by district or state (census numbers), with thin white lines between the areas
     if (marks?.choro) {
+      if (marks.choro.vals.length > (marks.choro.lay === 1 ? 500 : 24)) stripes();
       for (const [id, c] of marks.choro.vals) {
         const p = fp(marks.choro.lay, id);
         if (p) {
@@ -586,10 +606,11 @@ export function createInspector(app) {
     }
     if (shade && !marks?.choro) {
       const sl = shade.lay ?? 1; // districts, or states for state-level measures
+      stripes();
       for (const [id, c] of shade.vals) {
         const p = fp(sl, id);
         if (p) {
-          g.fillStyle = c;
+          g.fillStyle = shade.only && c !== shade.only ? QUIET.dim : c;
           g.fill(p, 'evenodd');
         }
       }
@@ -611,21 +632,21 @@ export function createInspector(app) {
       }
     }
     const IV = infraView(T, W, H);
-    if (IV.kmPx < 6 && !INF) loadInfra();
+    if ((IV.kmPx < 6 || shade?.k === 'air' || shade?.k === 'port') && !INF) loadInfra();
     if (INF && L.urban && IV.kmPx < 2.7 && !marks?.choro && !shade && !o.fast)
       for (const u of INF.urban) {
         if ((IV.kmPx > 2 && u.km2 < 60) || !IV.vis(u.bb)) continue;
         g.fillStyle = 'rgba(130,136,148,.28)';
         g.fill(u.p, 'evenodd');
       }
-    if (INF && L.lakes)
+    if (INF && L.lakes && !quiet)
       for (const k of INF.lakes) {
         if ((IV.kmPx > 3 && k.sr > 6) || !IV.vis(k.bb)) continue;
-        g.fillStyle = SEA;
+        g.fillStyle = sea;
         g.fill(k.p, 'evenodd');
         line(k.p, 0.6, WATER);
       }
-    if (L.rivers) {
+    if (L.rivers && !quiet) {
       // full strength inside India, faint beyond it, so the eye stays on the subject
       const flow = () =>
         P.rivers.forEach((p, i) => {
@@ -642,13 +663,13 @@ export function createInspector(app) {
       flow();
       g.restore();
     }
-    if (INF && L.rail && IV.kmPx < 2.4)
+    if (INF && L.rail && !quiet && IV.kmPx < 2.4)
       for (const r of INF.rail) {
         if ((IV.kmPx > 1.5 && r.sr > 7) || !IV.vis(r.bb)) continue;
         line(r.p, 1.5, '#b9bcc4');
         line(r.p, 0.7, '#ffffff', [3.5, 3.5]);
       }
-    if (INF && L.roads && IV.kmPx < 2.7)
+    if (INF && L.roads && !quiet && IV.kmPx < 2.7)
       for (const pass of [0, 1])
         for (const r of INF.roads) {
           const show = r.ex || r.sr <= (IV.kmPx > 2 ? 5 : IV.kmPx > 1 ? 8 : 10);
@@ -938,7 +959,7 @@ export function createInspector(app) {
           g.fillText(a.iata, x + 11, y + 4);
         }
       }
-    if (L.lakes && IV.kmPx < 1.5)
+    if (L.lakes && !shade && IV.kmPx < 1.5)
       for (const k of INF.lakes) {
         if (!k.n || !IV.vis(k.bb)) continue;
         const [x, y] = XY(...k.c);
@@ -1132,13 +1153,15 @@ export function createInspector(app) {
       g.globalAlpha = 1;
       spaced(g, '0px');
     };
-    const SANS = 'Inter,system-ui,sans-serif';
+    const SANS = 'Inter,system-ui,sans-serif',
+      quiet = !!(shade || marks?.choro);
     const f = (w, s, fam = '"EB Garamond",Georgia,serif', st = '') => `${st}${w} ${Math.round(s * sc)}px ${fam}`,
       fade = lim => (o.print ? (kmPx < lim ? 1 : 0) : Math.max(0, Math.min(1, (lim - kmPx) / (lim * 0.25))));
     for (const [n, lo, la, , kind] of cfg.labels)
-      if (kind === 2 && !(n === 'Andaman & Nicobar Islands' || n === 'Lakshadweep')) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#2b6088', null, '.18em');
+      if (kind === 2 && !quiet && !(n === 'Andaman & Nicobar Islands' || n === 'Lakshadweep')) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#2b6088', null, '.18em');
+    if (shade && !marks?.choro) shadeLabels(g, T, W, H, taken, sc, f, SANS);
     // towns in three tiers (placed before state names, so a big city's name wins over its state's): the biggest cities first, then million-plus cities and capitals, then the rest
-    if (kmPx < 3.6)
+    if (kmPx < 3.6 && !shade)
       for (const tw of [...X.towns].sort((a, b) => b[3] - a[3])) {
         const mega = tw[3] >= 5e6,
           big = tw[3] >= 1e6 || tw[4],
@@ -1160,7 +1183,7 @@ export function createInspector(app) {
       }
     const TINY = ['Chandigarh', 'Delhi', 'Puducherry', 'Dadra and Nagar Haveli and Daman and Diu'],
       SHORT = { 'Dadra and Nagar Haveli and Daman and Diu': 'DNH & DD', 'Andaman & Nicobar': 'A & N Islands', 'Jammu & Kashmir': 'J & K' };
-    if (kmPx > 0.5)
+    if (kmPx > 0.5 && !(shade && (shade.lay ?? 1) === 0))
       // the largest states are named first, so a small neighbour never pushes a big one off the map
       (stOrder ??= X.statePts.map((_, k) => k).sort((a, b) => d3.geoArea(feat[0].get(b + 1) || { type: 'Point', coordinates: [0, 0] }) - d3.geoArea(feat[0].get(a + 1) || { type: 'Point', coordinates: [0, 0] }))).forEach(k => {
         const p = X.statePts[k];
@@ -1169,22 +1192,221 @@ export function createInspector(app) {
           big = kmPx > 3;
         if (big && TINY.includes(n) && !o.print) return;
         put(
-          ((kmPx > 2.5 && SHORT[n]) || n).toUpperCase(),
+          (kmPx > 2.5 && SHORT[n]) || n,
           p[0],
           p[1],
-          f(600, big ? 9 : 11, SANS),
-          '#3f3f46',
-          undefined,
-          big ? '.04em' : '.1em',
+          f(600, big ? 10.5 : 13, SANS),
+          '#27272a',
+          quiet ? 'rgba(255,255,255,.82)' : undefined,
         );
       });
-    for (const [n, lo, la, , kind] of cfg.labels) if (kind === 1) put(n.toUpperCase(), lo, la, f(500, 9.5, SANS), '#9a9da5', undefined, '.18em');
-    if (world && !o.print) for (const [n, lo, la] of NEARBY) put(n, lo, la, `${nb ? 650 : 500} ${kmPx > 6 ? 9.5 : 11}px Inter, system-ui, sans-serif`, nb ? INK : '#85858d', nb ? 'rgba(255,255,255,.75)' : null, '.14em');
-    if (L.rivers && !o.fast) riverNames(g, T, W, H, taken, sc);
+    for (const [n, lo, la, , kind] of cfg.labels) if (kind === 1 && !quiet) put(n, lo, la, f(500, 14, undefined, 'italic '), '#8a8378', undefined, '.06em');
+    if (world && !o.print) for (const [n, lo, la] of NEARBY) put(n, lo, la, `${nb ? 650 : 500} ${kmPx > 6 ? 10.5 : 12.5}px Inter, system-ui, sans-serif`, nb ? INK : '#7d7d86', nb ? 'rgba(255,255,255,.75)' : null, '.03em');
+    if (L.rivers && !quiet && !o.fast) riverNames(g, T, W, H, taken, sc);
     if (dt && ((kmPx < 3 && L.districts) || (!L.districts && kmPx < 0.9 && !shade)))
       for (const d of X.districts)
         // a district named after a town that is already on the map does not need its name twice
         if (d[1] && !/not available/i.test(d[0]) && !(kmPx < 1.2 && townNames.has(d[0]))) put(d[0], d[2], d[3], f(400, 10.5, SANS), '#7b7b84', undefined, '0px', L.districts ? 1 : fade(0.9));
+  }
+  // ---- names and figures on a data map. Each state carries its own number, so nobody has to match colours to a key.
+  // Small states are named beside the map with a thin line, at these places (lon, lat).
+  const ASIDE = {
+    Kerala: [73.9, 9.2], Goa: [71.6, 15.1], Sikkim: [88.4, 29.25], Meghalaya: [90.25, 24.2], Tripura: [92.1, 20.4], Mizoram: [95.2, 21.9], Manipur: [96.6, 24], Nagaland: [97.2, 25.75],
+    Punjab: [72.2, 31.9], 'Himachal Pradesh': [81.7, 33.1], Uttarakhand: [83, 31.35], 'West Bengal': [88.9, 20.2], 'Andaman & Nicobar': [95.6, 12.4], // these three only when they are the highest or lowest
+    Delhi: [86.2, 30.7, 1], Chandigarh: [71.6, 34.1, 1], Puducherry: [82.6, 11.7, 1],
+  };
+  const boxes = [new Map(), new Map()];
+  const boxOf = (lay, id) => {
+    let b = boxes[lay].get(id);
+    if (!b) {
+      const gm = feat[lay].get(id)?.geometry;
+      if (!gm) return null;
+      // the box of the largest piece, so islands far away do not count
+      const ps = gm.type === 'Polygon' ? [gm.coordinates] : gm.coordinates,
+        big = ps.reduce((a, q) => (Math.abs(d3.polygonArea(q[0])) > Math.abs(d3.polygonArea(a[0])) ? q : a));
+      b = [d3.min(big[0], q => q[0]), d3.min(big[0], q => q[1]), d3.max(big[0], q => q[0]), d3.max(big[0], q => q[1])];
+      boxes[lay].set(id, b);
+    }
+    return b;
+  };
+  function shadeLabels(g, T, W, H, taken, sc, f, SANS) {
+    const lay = shade.lay ?? 1,
+      kmPx = 111 / T.k,
+      X0 = lo => T.x + T.k * wx(lo),
+      Y0 = la => T.y + T.k * wz(la),
+      colour = new Map(shade.vals),
+      free = b => b[0] > 2 && b[2] < W - 2 && b[1] > 2 && b[3] < H - 2 && !taken.some(q => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]),
+      rank = [...shade.raw].sort((a, b) => a[1] - b[1]),
+      top = rank.length > 2 ? [rank.at(-1)[0], rank[0][0]] : [];
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    spaced(g, '0px');
+    // the airports or sea ports themselves, on the maps that measure the distance to them
+    const dots = shade.k === 'air' ? INF?.airports : shade.k === 'port' ? INF?.ports : null,
+      here = a => (a.india ??= !sr.ready(0) || [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].some(([i, j]) => sr.idAt(0, a.lo + i, a.la + j) > 0));
+    for (const a of dots || []) {
+      if (!here(a)) continue; // the list also has places across the border
+      g.beginPath();
+      g.arc(X0(a.lo), Y0(a.la), (kmPx > 3 ? 2.1 : 3.4) * sc, 0, 7);
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = INK;
+      g.lineWidth = 1.2 * sc;
+      g.fill();
+      g.stroke();
+    }
+    // a block of lines; the last one is the figure
+    const block = (lines, x, y, size, ink, halo) => {
+      const h = size * sc * 1.22;
+      lines.forEach((s, i) => {
+        const fig = i === lines.length - 1 && lines.length > 1,
+          yy = y + (i - (lines.length - 1) / 2) * h;
+        g.font = f(fig ? 450 : 650, fig ? size - 0.3 : size, SANS);
+        if (halo) {
+          g.lineWidth = 3.4 * sc;
+          g.strokeStyle = halo;
+          g.strokeText(s, x, yy);
+        }
+        g.fillStyle = ink;
+        g.fillText(s, x, yy);
+      });
+    };
+    const room = (lines, x, y, size) => {
+      g.font = f(650, size, SANS);
+      const w = Math.max(...lines.map(s => g.measureText(s).width)) + 5,
+        h = lines.length * size * sc * 1.22 + 2;
+      return [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+    };
+    const split = n => (/^\S+ \S+$/.test(n) && n.length > 9 ? n.split(' ') : [n]);
+    if (lay === 0) {
+      const far = kmPx > 3,
+        tiny = kmPx > 6.5,
+        size = tiny ? 10 : far ? 11.5 : 13,
+        SHORT = { 'Dadra and Nagar Haveli and Daman and Diu': 'DNH & DD', 'Andaman & Nicobar': 'A & N Islands', 'Jammu & Kashmir': 'J & K' },
+        all = X.statePts.map((_, k) => k + 1).sort((a, b) => top.includes(b) - top.includes(a) || d3.geoArea(feat[0].get(b)) - d3.geoArea(feat[0].get(a)));
+      for (const id of all) {
+        const p = X.statePts[id - 1],
+          n = D.names[id - 1],
+          v = shade.raw.get(id),
+          has = Number.isFinite(v),
+          c = colour.get(id),
+          dim = shade.only && c !== shade.only;
+        if (!p || (far && !has && n !== 'Ladakh')) continue;
+        const nm = (kmPx > 2 && SHORT[n]) || n,
+          fig = has ? [shade.f(v)] : ['No figures'],
+          at = far && ASIDE[n];
+        if (at && (!at[2] || top.includes(id))) {
+          // beside the map
+          if (tiny && !top.includes(id)) continue;
+          const spot = at,
+            x = Math.min(W - 40, Math.max(40, X0(spot[0]))),
+            y = Y0(spot[1]),
+            L2 = nm.length > 13 ? [...split(nm), ...fig] : [nm, ...fig],
+            b = room(L2, x, y, size);
+          if (!free(b)) continue;
+          taken.push(b);
+          const px = X0(p[0]),
+            py = Y0(p[1]),
+            ex = Math.max(b[0], Math.min(b[2], px)),
+            ey = Math.max(b[1], Math.min(b[3], py));
+          g.beginPath();
+          g.moveTo(ex, ey);
+          g.lineTo(px, py);
+          g.strokeStyle = '#55555e';
+          g.lineWidth = 0.9 * sc;
+          g.stroke();
+          g.beginPath();
+          g.arc(px, py, 1.7 * sc, 0, 7);
+          g.fillStyle = '#18181b';
+          g.fill();
+          block(L2, x, y, size, dim ? '#9a9aa2' : INK, null);
+          continue;
+        }
+        const bx = boxOf(0, id),
+          bw = (X0(bx[2]) - X0(bx[0])) * 0.86,
+          x = X0(p[0]),
+          y = Y0(p[1]),
+          fill = dim || !has ? '#ffffff' : c,
+          ink = dim ? '#9a9aa2' : has && d3.lab(c).l < 62 ? '#ffffff' : has ? INK : '#63636b';
+        for (const L2 of [[nm, ...fig], [...split(nm), ...fig]]) {
+          const b = room(L2, x, y, size);
+          if (b[2] - b[0] > bw && !top.includes(id) && has) continue;
+          if (!free(b)) continue;
+          taken.push(b);
+          block(L2, x, y, size, ink, fill);
+          break;
+        }
+      }
+      return;
+    }
+    // districts: the lowest and highest are flagged on the whole-country view; zoomed in, every district that has room shows its figure
+    const nmD = id => shade.name?.(id) || X.districts[id - 1]?.[0] || '';
+    if (kmPx < 1.6) {
+      const size = kmPx < 0.7 ? 12.5 : 11;
+      for (const [id, v] of shade.raw) {
+        const d = X.districts[id - 1];
+        if (!d || !d[2] || !d[0]) continue;
+        const x = X0(d[2]),
+          y = Y0(d[3]);
+        if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
+        const bx = boxOf(1, id);
+        if (!bx) continue;
+        const bw = (X0(bx[2]) - X0(bx[0])) * 0.9,
+          bh = (Y0(bx[1]) - Y0(bx[3])) * 0.9,
+          c = colour.get(id),
+          dim = shade.only && c !== shade.only;
+        for (const L2 of [[d[0], shade.f(v)], [...split(d[0]), shade.f(v)], ['', shade.f(v)].slice(1)]) {
+          const b = room(L2, x, y, size);
+          if (b[2] - b[0] > bw || b[3] - b[1] > bh || !free(b)) continue;
+          taken.push(b);
+          block(L2, x, y, size, dim ? '#9a9aa2' : d3.lab(c).l < 62 ? '#ffffff' : INK, dim ? null : c);
+          break;
+        }
+      }
+      return;
+    }
+    for (const id of top) {
+      const d = X.districts[id - 1];
+      if (!d?.[2]) continue;
+      const x = X0(d[2]),
+        y = Y0(d[3]);
+      if (x < 0 || y < 0 || x > W || y > H) continue;
+      const s1 = nmD(id),
+        s2 = shade.f(shade.raw.get(id)),
+        size = 12;
+      g.font = f(650, size, SANS);
+      const w1 = g.measureText(s1 + ' ').width;
+      g.font = f(450, size, SANS);
+      const w = w1 + g.measureText(s2).width + 16 * sc,
+        h = 24 * sc,
+        spots = [[0, -30], [0, 30], [w / 2 + 16, 0], [-w / 2 - 16, 0], [w / 2 + 10, -26], [-w / 2 - 10, -26], [w / 2 + 10, 26], [-w / 2 - 10, 26]];
+      for (const [dx, dy] of spots) {
+        const b = [x + dx * sc - w / 2, y + dy * sc - h / 2, x + dx * sc + w / 2, y + dy * sc + h / 2];
+        if (!free(b)) continue;
+        taken.push(b);
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(Math.max(b[0], Math.min(b[2], x)), Math.max(b[1], Math.min(b[3], y)));
+        g.strokeStyle = INK;
+        g.lineWidth = 1.2 * sc;
+        g.stroke();
+        g.fillStyle = '#ffffff';
+        g.fillRect(b[0], b[1], w, h);
+        g.strokeRect(b[0], b[1], w, h);
+        g.beginPath();
+        g.arc(x, y, 3.6 * sc, 0, 7);
+        g.fill();
+        g.stroke();
+        g.fillStyle = INK;
+        g.textAlign = 'left';
+        g.font = f(650, size, SANS);
+        g.fillText(s1, b[0] + 8 * sc, b[1] + h / 2 + 0.5);
+        g.font = f(450, size, SANS);
+        g.fillText(s2, b[0] + 8 * sc + w1, b[1] + h / 2 + 0.5);
+        g.textAlign = 'center';
+        break;
+      }
+    }
   }
   // a river's name written along its course, on the longest straight-ish stretch that is on screen
   function riverNames(g, T, W, H, taken, sc) {
@@ -1264,8 +1486,9 @@ export function createInspector(app) {
       z1 = wz(la0),
       s = cv.getBoundingClientRect();
     const bar = root.querySelector('.ibar'),
-      top = bar ? bar.getBoundingClientRect().bottom - s.top + 6 : 0;
+      top0 = bar ? bar.getBoundingClientRect().bottom - s.top + 6 : 0;
     let left = 0,
+      top = top0,
       right = 0,
       bottom = 0;
     for (const el of [$('lp'), $('rp')]) {
@@ -1276,9 +1499,19 @@ export function createInspector(app) {
         else right = Math.max(right, s.right - r.left + 8);
       } else bottom = Math.max(bottom, s.bottom - r.top);
     }
+    const sheet = bottom;
+    const dc = $('shadeCard');
+    if (dc?.offsetWidth) {
+      const r = dc.getBoundingClientRect(),
+        fold = dc.classList.contains('folded');
+      // beside the full card; above a folded key only where the space is too narrow to stand next to it
+      if (r.width < W * 0.6 && !fold) left = Math.max(left, r.right - s.left + 8);
+      else if (r.bottom - s.top <= H * 0.6) top = Math.max(top, r.bottom - s.top);
+      else if (r.width >= W * 0.6 || W - left - right < 1000) bottom = Math.max(bottom, s.bottom - r.top + 4);
+    }
     // on a phone with a sheet open, the zoom buttons stand beside the map: keep places clear of them
     const mc = root.querySelector('.mapctl');
-    if (bottom && mc?.offsetWidth) right = Math.max(right, s.right - mc.getBoundingClientRect().left);
+    if (sheet && mc?.offsetWidth) right = Math.max(right, s.right - mc.getBoundingClientRect().left);
     const tabs = $('tabBar');
     if (tabs?.offsetHeight) bottom = Math.max(bottom, s.bottom - tabs.getBoundingClientRect().top);
     const w = W - left - right,
@@ -1590,12 +1823,14 @@ export function createInspector(app) {
       sv = shade && h.lay === (shade.lay ?? 1) ? shade.raw.get(h.id) : NaN;
     tip.textContent = nm ? (Number.isFinite(sv) ? `${nm} · ${shade.f(sv)}` : `${nm} · ${fmt(e2)} m`) : '';
     tip.hidden = !nm;
+    if (shade) app.onShadeValue?.(sv);
     const r = cv.getBoundingClientRect();
     tip.style.transform = `translate(${e.clientX - r.left + 14}px,${e.clientY - r.top + 12}px)`;
   });
   cv.addEventListener('pointermove', e => app.onHere?.(pick(e), e));
   cv.addEventListener('click', e => app.onHere?.(pick(e), e, true));
   cv.addEventListener('pointerleave', () => {
+    if (shade) app.onShadeValue?.(NaN);
     hover = null;
     $('inspTip').hidden = true;
     draw();
@@ -1812,13 +2047,13 @@ export function createInspector(app) {
       mp = rings => ml(closed(rings)),
       pg = rings => path({ type: 'Polygon', coordinates: pl(closed(rings)) }) || '';
     const o = [
-      `<rect width="${W}" height="${H}" fill="${SEA}"/>`,
+      `<rect width="${W}" height="${H}" fill="${shade ? QUIET.sea : SEA}"/>`,
       '<defs><clipPath id="land"><path d="' + pg(Gm.border) + '" clip-rule="evenodd"/></clipPath></defs>',
     ];
     if (L.relief && relief)
       for (const m of Gm.isobaths)
         o.push(`<path d="${ml(m.rings)}" fill="none" stroke="${WATER}" stroke-opacity="${m.v === 200 ? 0.55 : 0.32}" stroke-width=".6"/>`);
-    o.push(`<path d="${pg(Gm.land)}" fill="${NEIGH}" fill-rule="evenodd"/><path d="${pg(Gm.border)}" fill="${LAND}" fill-rule="evenodd"/>`);
+    o.push(`<path d="${pg(Gm.land)}" fill="${shade ? QUIET.neighbour : NEIGH}" fill-rule="evenodd"/><path d="${pg(Gm.border)}" fill="${LAND}" fill-rule="evenodd"/>`);
     if (L.relief && relief && TS.style === 'soft') {
       const b = relief.box,
         x = T.x + T.k * wx(b.lo0),
@@ -1851,7 +2086,7 @@ export function createInspector(app) {
         );
       }
     }
-    if (L.contours && relief && TS.style !== 'paper')
+    if (L.contours && relief && !shade && TS.style !== 'paper')
       for (const m of Gm.contours) {
         const index = m.v % 1000 === 0;
         o.push(
@@ -1872,22 +2107,22 @@ export function createInspector(app) {
       const d = INF.urban.filter(u => !(IVs.kmPx > 2 && u.km2 < 60) && IVs.vis(u.bb)).map(u => pg(u.rings)).join('');
       if (d) o.push(`<path d="${d}" fill="rgb(130,136,148)" fill-opacity=".28" fill-rule="evenodd"/>`);
     }
-    if (INF && L.lakes) {
+    if (INF && L.lakes && !shade) {
       const d = INF.lakes.filter(k => !(IVs.kmPx > 3 && k.sr > 6) && IVs.vis(k.bb)).map(k => pg(k.rings)).join('');
       if (d) o.push(`<path d="${d}" fill="#bfe0ef" stroke="${WATER}" stroke-width=".6" fill-rule="evenodd"/>`);
     }
-    if (L.rivers)
+    if (L.rivers && !shade)
       [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(r =>
         o.push(
           `<path d="${ml(rivers.filter(x => x.r === r).map(x => x.p))}" fill="none" stroke="${WATER}" stroke-width="${Math.max(0.45, 2.4 - r * 0.24)}" stroke-linecap="round" stroke-linejoin="round"/>`,
         ),
       );
     // railways and main roads, as on screen at this zoom
-    if (INF && L.rail && IVs.kmPx < 2.4) {
+    if (INF && L.rail && !shade && IVs.kmPx < 2.4) {
       const d = ml(INF.rail.filter(r => !(IVs.kmPx > 1.5 && r.sr > 7) && IVs.vis(r.bb)).map(r => r.pts));
       if (d) o.push(`<path d="${d}" fill="none" stroke="#5a4c3e" stroke-width="1.9"/><path d="${d}" fill="none" stroke="#ffffff" stroke-width=".9" stroke-dasharray="3.5 3.5"/>`);
     }
-    if (INF && L.roads && IVs.kmPx < 2.7) {
+    if (INF && L.roads && !shade && IVs.kmPx < 2.7) {
       const lim = IVs.kmPx > 2 ? 5 : IVs.kmPx > 1 ? 8 : 10,
         rs = INF.roads.filter(r => (r.ex || r.sr <= lim) && IVs.vis(r.bb)),
         minor = ml(rs.filter(r => !r.ex && r.sr > 5).map(r => r.pts)),
@@ -1946,16 +2181,16 @@ export function createInspector(app) {
     const serif = 'font-family="EB Garamond,Georgia,serif"',
       halo = so.pdf ? '' : 'paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"';
     for (const [n, lo, la, , k] of cfg.labels)
-      if (k === 2) o.push(tx(n, lo, la, `${serif} font-style="italic" font-size="${extra ? 26 : 19}" letter-spacing="3" fill="#2b6088"`));
+      if (k === 2 && !shade) o.push(tx(n, lo, la, `${serif} font-style="italic" font-size="${extra ? 26 : 19}" letter-spacing="3" fill="#2b6088"`));
     X.statePts.forEach(
       (p, k) =>
         p &&
         o.push(
           tx(
-            D.names[k].toUpperCase(),
+            shade && (shade.lay ?? 1) === 0 && shade.raw.has(k + 1) ? `${D.names[k]} ${shade.f(shade.raw.get(k + 1))}` : D.names[k],
             p[0],
             p[1],
-            `${serif} font-weight="600" font-size="${extra ? 15 : 11}" letter-spacing="1.5" fill="#3f3f46" ${halo}`,
+            `font-family="Inter,Arial,sans-serif" font-weight="600" font-size="${extra ? 15 : 11}" fill="#27272a" ${halo}`,
           ),
         ),
     );
@@ -2129,13 +2364,13 @@ export function createInspector(app) {
     k: () => t.k,
     // draw the map into another canvas with its own marks (two-map compare), leaving this map's state alone
     renderWith: (g, T, W, H, o, m) => {
-      const keep = [marks, sel, hover, region, spot, measure, spotMany];
+      const keep = [marks, sel, hover, region, spot, measure, spotMany, shade];
       marks = m;
-      sel = hover = region = spot = measure = spotMany = null;
+      sel = hover = region = spot = measure = spotMany = shade = null;
       try {
         render(g, T, W, H, o);
       } finally {
-        [marks, sel, hover, region, spot, measure, spotMany] = keep;
+        [marks, sel, hover, region, spot, measure, spotMany, shade] = keep;
       }
     },
     infra: () => INF,
@@ -2145,6 +2380,14 @@ export function createInspector(app) {
       draw();
     },
     shade: () => shade,
+    fitTo: (W, H) => {
+      const x0 = wx(67.2),
+        x1 = wx(98.2),
+        z0 = wz(37.4),
+        z1 = wz(6.4),
+        k = Math.min(W / (x1 - x0), H / (z1 - z0)) * 0.97;
+      return d3.zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, H / 2 - (k * (z0 + z1)) / 2).scale(k);
+    },
     toLL: (x, y) => toLL(x, y),
     llAt: (x, y, T) => toLL(x, y, T),
     hold,
