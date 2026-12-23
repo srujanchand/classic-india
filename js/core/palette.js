@@ -1,5 +1,6 @@
 // Every colour in the app, by meaning. css/app.css holds the same names for the interface.
-//   Water is the only blue on the map. Terracotta means "this is selected". Each data topic has its own hue.
+//   Coral means "this is selected". Each data topic has its own hue. On a data map the sea turns white and the rivers
+//   step back, so the only colour on the page is the data.
 // The five-step ramps run light to dark in even steps, one hue each, and stay readable with red-green colour blindness.
 export const MAP = {
   sea: '#bfe0ef',
@@ -9,11 +10,13 @@ export const MAP = {
   ink: '#18181b',
   select: '#f0483e',
 };
+// the quiet base under a data map
+export const QUIET = { sea: '#ffffff', neighbour: '#eceef1', dim: '#f1f2f4', hatch: '#d6d9de' };
 export const RAMPS = {
-  money: ['#dcefd9', '#a9d3a5', '#6cb06c', '#33823f', '#12522a'], // income, growth, what the economy is made of
-  people: ['#f0e0f1', '#d6b0da', '#b27bbb', '#85498f', '#552560'], // people, crowding, reading, women per 1,000 men
-  homes: ['#fbe8c4', '#f2c679', '#dc9a35', '#a96a10', '#6b3f05'], // light, toilets, gas, water, phones
-  reach: ['#d3eeea', '#97d2cb', '#52aca6', '#1f7d7a', '#0a4d4d'], // airports, ports, railways, people nearby
+  money: ['#d9f2d0', '#93dba0', '#2fbf83', '#008a63', '#00493c'], // income, growth, what the economy is made of
+  people: ['#f4dff6', '#dfa8e6', '#bd6ad2', '#8b32a8', '#4d1066'], // people, crowding, reading, women per 1,000 men
+  homes: ['#fff0bd', '#ffd15c', '#f39c12', '#c05a00', '#6b2a00'], // light, toilets, gas, water, phones
+  reach: ['#d8ecfb', '#93c9f1', '#459cdf', '#1767b4', '#0b3568'], // airports, ports, railways, people nearby
   land: ['#efe2d3', '#d6bb9c', '#b48f68', '#865f3c', '#54361d'], // height, area, flat and built-up land
   water: ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89'], // coast and distance to the sea
   risk: ['#f6e7d4', '#ebc39c', '#d98f62', '#b4552f', '#7a2a17'], // nearness to a border, exposure
