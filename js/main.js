@@ -20,6 +20,8 @@ import { createMapPlus } from './ui/mapplus.js';
 import { createTrueSize } from './ui/truesize.js';
 import { createStyles } from './ui/styles.js';
 import { createEconomy } from './ui/economy.js';
+import { createAround } from './ui/around.js';
+import { createExplore } from './ui/explore.js';
 import { createUTs } from './ui/uts.js';
 import { createPrisms } from './ui/prisms.js';
 import { createRelief } from './ui/relief3d.js';
@@ -75,16 +77,25 @@ try {
       const url = location.href,
         done = t => {
           if (btn) {
-            const w = btn.textContent;
+            const w = btn.innerHTML;
             btn.textContent = t;
             setTimeout(() => {
-              btn.textContent = w;
+              btn.innerHTML = w;
             }, 1600);
           }
         };
+      // phones and tablets get their own share sheet; computers get the link on the clipboard
+      if (navigator.share && matchMedia('(hover: none)').matches) {
+        try {
+          await navigator.share({ title: document.title, url });
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+        }
+      }
       try {
         await navigator.clipboard.writeText(url);
-        done('Copied');
+        done('Link copied');
       } catch (e) {
         window.prompt('Copy this link:', url);
       }
@@ -101,6 +112,8 @@ try {
   app.truesize = createTrueSize(app);
   app.styles = createStyles(app);
   app.uts = createUTs(app);
+  app.explore = createExplore(app);
+  app.around = createAround(app);
   app.studio = createStudio(app);
   app.prisms = createPrisms(app);
   app.relief = createRelief(app);
@@ -148,9 +161,12 @@ try {
     if (ids.length) {
       if (h.get('in')) await app.compare.setMode('inside', h.get('in'));
       else if (h.get('diff')) await app.compare.setMode('diff', h.get('diff'));
-      app.setMode?.('tools');
+      app.setMode?.('compare');
       app.vfacts.compareWith(ids[0], ids);
     }
+  } else if (h.get('country')) {
+    await app.vfacts.preload();
+    await app.around.open(h.get('country'));
   } else if (h.get('region')) {
     await app.vfacts.preload();
     await app.sr.load(0);
