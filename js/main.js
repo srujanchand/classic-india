@@ -18,6 +18,10 @@ import { createStudio } from './ui/studio.js';
 import { createCityLens } from './ui/citylens.js';
 import { createMatrix } from './ui/matrix.js';
 import { createMapPlus } from './ui/mapplus.js';
+import { createTrueSize } from './ui/truesize.js';
+import { createStyles } from './ui/styles.js';
+import { createEconomy } from './ui/economy.js';
+import { createUTs } from './ui/uts.js';
 import { createPrisms } from './ui/prisms.js';
 import { createRelief } from './ui/relief3d.js';
 
@@ -56,6 +60,8 @@ try {
   app.sr.load(0);
   app.hires = buildHiRes(D, geo, cfg, innerWidth < 700 ? 3 : 4); // a smoother height surface for relief, contours and the tools
   app.inspect = createInspector(app);
+  app.econ = createEconomy(app);
+  app.econ.load(); // small (31 KB); ready before anyone opens the Economy tab
   app.vfacts = createVecFacts(app);
   app.poster = createPoster(app);
   // links: the address remembers the open fact or state, so it can be shared (#fact=… or #state=…)
@@ -94,12 +100,22 @@ try {
   app.city = createCityLens(app);
   app.matrix = createMatrix(app);
   app.mapplus = createMapPlus(app);
+  app.truesize = createTrueSize(app);
+  app.styles = createStyles(app);
+  app.uts = createUTs(app);
   app.studio = createStudio(app);
   app.prisms = createPrisms(app);
   app.relief = createRelief(app);
   createSearch(app);
   (window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => app.vfacts.preload(), { timeout: 2500 }); // facts and census after the first view
-  $('brandBtn').addEventListener('click', () => app.inspect.home());
+  // the name is the home button: back to the plain map of all India
+  $('brandBtn').addEventListener('click', () => {
+    if (app.alt?.mode?.() && app.alt.mode() !== 'map') app.alt.show('map');
+    app.setMode?.('explore');
+    app.inspect.deselect?.();
+    app.inspect.setMarks(null);
+    app.inspect.home();
+  });
   clearInterval(qt);
   progress(1);
   await app.inspect.show();
@@ -108,6 +124,16 @@ try {
     await app.vfacts.preload();
     await app.sr.load(0);
     await app.studio.open(h.get('studio').split(',').map(v => (/^\d+$/.test(v) ? +v : v)), h.get('m') || 'lit', h.get('v') || 'side', h.get('t') || 'overview');
+  } else if (h.get('truesize')) {
+    await app.vfacts.preload();
+    await app.sr.load(0);
+    await app.truesize.open(h.get('truesize'), h.get('v') || 'merc');
+  } else if (h.get('spot')) {
+    await app.vfacts.preload();
+    await app.sr.load(0);
+    await app.studio.spotOnMap(h.get('spot').split(',').map(k => (/^\d+$/.test(k) ? +k : k)));
+  } else if (h.get('uts')) {
+    await app.uts.open(h.get('uts'));
   } else if (h.get('matrix')) {
     await app.vfacts.preload();
     await app.sr.load(0);
