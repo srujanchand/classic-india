@@ -13,6 +13,7 @@ Everything in `data/` was prepared ahead of time from the sources below. The scr
 | `extra.json` | Towns, districts (name, state, centre, area), de facto lines | `tools/build_states.py` |
 | `census2011.json` | Census 2011 by district and state: people, literacy, women per 1,000 men, and homes with electric light, toilets, cooking gas, tap water and phones | `tools/census_match.py`, then `tools/census_build.py` |
 | `facts2.json` | Neighbour borders, land claimed but held by others, island distances, an approximate sea zone (EEZ) | `tools/build_facts2.py`, then `tools/facts2_pack.mjs` |
+| `world.topo.json` | Every country's outline except India's (India is drawn from its official outline), simplified, for True size | `tools/world_build.mjs` |
 | `infra.json` | Main roads, railways, built-up areas, lakes, airports and sea ports | `tools/ne_build.py`, then `tools/ports_build.py` |
 
 ## Sources
@@ -40,3 +41,8 @@ These aren't stored; the app computes them from the data above when needed:
 - DataMeet maps: check the licence in the [DataMeet repository](https://github.com/datameet/maps) before reusing the borders.
 - Mapzen terrain: open data from several public sources. See Mapzen's terrain tiles attribution.
 - Libraries loaded from CDNs: D3 (ISC), flubber (MIT), rough.js (MIT) and three.js (MIT), plus three-mesh-bvh and three-gpu-pathtracer (MIT). Fonts: EB Garamond and Inter (SIL Open Font License). The bundled jsPDF and svg2pdf.js are MIT (see `js/vendor/README.txt`).
+
+
+## State economy (`data/economy.json`)
+
+Reserve Bank of India, *Handbook of Statistics on the Indian Economy 2025-26*, Tables 5–10 (compiled from the National Statistics Office): Net State Domestic Product at current and 2011-12 prices, income per person, and Net State Value Added by activity. Base 2011-12 series only, 2011-12 to 2025-26. Pulled from the PDF with `tools/rbi_econ.py`; every row's activities add up to its printed total. No separate figures for Ladakh, Lakshadweep, or Dadra and Nagar Haveli and Daman and Diu; Jammu & Kashmir from 2019-20 is the Union Territory only.

@@ -8,6 +8,7 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
 
 ## Features
 
+- **Map styles:** six one-click looks (Everyday, Swiss relief, Physical, Paper cut, Lit contours, Clean) with live previews; every layer switch is still under Fine-tune.
 - **The map:** soft relief and seven terrain styles, contours, sea-depth lines, rivers, lakes, main roads, railways, built-up areas, airports, sea ports, state borders and 2011 districts. Districts appear by themselves as you zoom in.
 - **Shade districts:** colour every district by electricity, toilets, cooking gas, tap water, phones, reading, women per 1,000 men, crowding, people within 100 km, distance to an airport or a port, railway density, built-up land or flat land. Legend breaks are rounded.
 - **What's here:** move the pointer, or tap on a phone, to see the district, state, height, nearest town and distance to the sea.
@@ -21,10 +22,15 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
   - a small-multiples matrix
   - a scorecard
   - every district on one strip
+  - spotlight: the rest of the map fades, in the studio or back on the main map
 - **India matrix:** India by district, one small map per measure.
+- **True size:** drag any Indian state, district or area, all of India, or any country across a world map. Shapes keep their real size, and you can switch between Mercator (the usual web map, which swells land near the poles) and an equal-area view. A readout gives the size, a country of similar size, and what the shape is over. It works state to state inside India too (Kerala in Rajasthan, Goa on Delhi), with state borders and an India zoom button.
 - **Learn:** facts drawn on the map, a story, a quiz, and issues such as crowding, literacy and services.
 - **Tools:** distance and climb, where rain goes, rising sea, size against countries, sunrise and sunset.
 - **Views:** hex tiles, circles, sketch, ridgelines, 3D blocks and a 3D relief model.
+- **Economy:** every state's income per person, growth, size and what its economy is made of (RBI Handbook of Statistics 2025-26), on the state card, as map shading, in Compare and in the India matrix.
+- **Islands and Union Territories:** every UT and the larger islands drawn side by side on one page, islands grouped by where they are.
+- **See in 3D:** any state or district as a lifted terrain block, with the real sun for any time and month, snow by season (an estimate), and a slice with its height profile.
 - **Save and share:**
   - the current view as a picture with a title, key, scale bar and sources, or as SVG
   - posters as PDF, SVG or PNG
@@ -64,6 +70,8 @@ The address bar remembers what you're looking at, so any view can be shared:
 | `#at=78.5,17.4,6` | a view: longitude, latitude, zoom relative to all of India |
 | `#studio=c:0,c:1&t=overview` | the Compare studio (tabs: `overview`, `maps`, `matrix`, `score`, `districts`) |
 | `#matrix=homes` | the India matrix (`homes` or `people`) |
+| `#spot=c:0,16` | two places lit up on the main map, everything else faded |
+| `#truesize=in@15,51\|10@10.4,51.1&v=merc` | True size: each shape as key@longitude,latitude (`in` is India, `w:japan` a country); view `merc` or `equal` |
 | `#fact=…` | a fact from Learn |
 
 ## Project structure
@@ -85,6 +93,8 @@ js/
     studio.js           the Compare studio page
     citylens.js         the six scores (connections, market reach, land, learning, homes, built up)
     matrix.js           small-multiple maps and round legend breaks
+    styles.js           the one-click map styles and their previews
+    truesize.js         True size: places dragged across a world map at their real size
     regions.js, play.js, lens.js, terrain.js, altviews.js, prisms.js, relief3d.js, poster.js
   vendor/pdf.js         jsPDF and svg2pdf.js bundle for PDF posters (see vendor/README.txt)
 data/                   the map data (see DATA.md)
