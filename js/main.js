@@ -11,7 +11,6 @@ import { createSearch } from './ui/search.js';
 import { createLayout } from './ui/layout.js';
 import { createAltViews } from './ui/altviews.js';
 import { createRegions } from './ui/regions.js';
-import { createPlay } from './ui/play.js';
 import { createLens } from './ui/lens.js';
 import { createCompare } from './ui/compare.js';
 import { createStudio } from './ui/studio.js';
@@ -94,7 +93,6 @@ try {
   createLayout(app);
   app.alt = createAltViews(app);
   app.regions = createRegions(app);
-  app.play = createPlay(app);
   app.lens = createLens(app);
   app.compare = createCompare(app);
   app.city = createCityLens(app);
