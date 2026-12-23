@@ -22,12 +22,13 @@ export function createExplore(app) {
       ['Dadra and Nagar Haveli and Daman and Diu', 'Dadra, Daman and Diu'],
     ];
   const GO = {
+    model: () => app.model.open('uttarakhand'),
     uts: () => app.uts.open('ut'),
     relief: () => app.alt.show('relief', true, (s => (s?.id ? (s.lay ? -s.id : s.id) : 0))(I.selected?.())),
     truesize: () => app.truesize.open(),
     matrix: () => app.matrix.open('homes'),
   };
-  menu.innerHTML = `<button class="exbig" data-go="uts"><canvas data-pic="uts"></canvas><b>Islands and Union Territories</b><small>All of them side by side, from Ladakh to Great Nicobar</small></button>
+  menu.innerHTML = `<button class="exhero" data-go="model"><canvas data-pic="model"></canvas><span><i>New</i><b>Uttarakhand in paper</b><small>A little 3D model that builds itself. Turn it, change the season, watch night fall.</small></span></button><button class="exbig" data-go="uts"><canvas data-pic="uts"></canvas><b>Islands and Union Territories</b><small>All of them side by side, from Ladakh to Great Nicobar</small></button>
     <div class="exside">
       <button class="exrow" data-go="relief"><canvas data-pic="relief"></canvas><span><b>India in 3D</b><small>Turn the land and move the sun</small></span></button>
       <button class="exrow" data-go="truesize"><canvas data-pic="truesize"></canvas><span><b>True size</b><small>Drag a state over any country</small></span></button>
@@ -38,6 +39,7 @@ export function createExplore(app) {
   // ---- pictures
   const feat = n => I.feat[0].get(id(n));
   function pic(cv) {
+    if (cv.dataset.pic === 'model') return app.model.picture(cv, 'uttarakhand');
     const w = cv.clientWidth,
       h = cv.clientHeight,
       dpr = Math.min(3, devicePixelRatio || 1);
@@ -63,7 +65,7 @@ export function createExplore(app) {
     g.scale(dpr, dpr);
     g.lineJoin = 'round';
     const k = cv.dataset.pic;
-    g.fillStyle = k === 'uts' || k === 'truesize' ? MAP.sea : '#f7eeed';
+    g.fillStyle = k === 'uts' || k === 'truesize' ? MAP.sea : '#f2f2f4';
     g.fillRect(0, 0, w, h);
     if (k === 'uts') {
       // Ladakh, the Andaman and Nicobar Islands and Lakshadweep, each fitted to its own space
@@ -80,7 +82,7 @@ export function createExplore(app) {
         shape(p, all, i === 6 ? '#6d543c' : '#8f7253');
         g.restore();
       }
-      shape(p, all, '#dfe3bd', '#fffdf9', 0.3);
+      shape(p, all, '#dfe3bd', '#ffffff', 0.3);
     } else if (k === 'truesize') {
       const a = feat('Rajasthan'),
         b = feat('Kerala'),
@@ -88,7 +90,7 @@ export function createExplore(app) {
         pr = d3.geoAzimuthalEqualArea().rotate([-c[0], -c[1]]).fitExtent([[6, 5], [w - 6, h - 5]], a),
         q = d3.geoCentroid(b),
         pr2 = d3.geoAzimuthalEqualArea().rotate([-q[0], -q[1]]).scale(pr.scale()).translate([w * 0.52, h * 0.52]);
-      shape(d3.geoPath(pr, g), a, MAP.land, '#a99c8b');
+      shape(d3.geoPath(pr, g), a, MAP.land, '#b0b3ba');
       shape(d3.geoPath(pr2, g), b, MAP.select, '#fff');
     } else {
       // four real measures: income, share from farming, reading, people per km²
@@ -105,7 +107,7 @@ export function createExplore(app) {
           y = (i > 1) * (h / 2),
           p = fit(all, x + 3, y + 3, x + w / 2 - 3, y + h / 2 - 3),
           s = vals && d3.scaleQuantile([...vals.values()].filter(Number.isFinite), ramp);
-        for (const [fid, f] of I.feat[0]) shape(p, f, s && Number.isFinite(vals.get(fid)) ? s(vals.get(fid)) : '#ddd7cc');
+        for (const [fid, f] of I.feat[0]) shape(p, f, s && Number.isFinite(vals.get(fid)) ? s(vals.get(fid)) : '#dcdee3');
       });
     }
   }

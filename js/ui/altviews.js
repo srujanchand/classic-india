@@ -14,8 +14,8 @@ export function createAltViews(app) {
     $ = id => document.getElementById(id),
     root = $('insp');
   const NS = 'http://www.w3.org/2000/svg',
-    PAPER = '#fdf8f7',
-    INK = '#2a1a21';
+    PAPER = '#f7f7f8',
+    INK = '#18181b';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const svg = d3
     .select(root)
@@ -281,7 +281,7 @@ export function createAltViews(app) {
         .append('path')
         .attr('class', 'st')
         .attr('d', id => cur.get(id) || ringPath(mainRing(id)))
-        .attr('fill', '#fbf8f2')
+        .attr('fill', '#ffffff')
         .attr('stroke', INK)
         .attr('stroke-width', 0.8);
     bindShapes(ent);
@@ -398,7 +398,7 @@ export function createAltViews(app) {
     if (m === 'map') {
       if (prev === 'hex' || prev === 'circles') {
         const tg = new Map(ids().map(id => [id, ringPath(mainRing(id))]));
-        await morph(tg, () => '#fbf8f2', null, 900);
+        await morph(tg, () => '#ffffff', null, 900);
       }
       svg
         .transition()
@@ -418,7 +418,7 @@ export function createAltViews(app) {
     app.layoutChanged?.();
     T = frame();
     svg.classed('ghost', false);
-    bg.attr('fill', m === 'raised' ? '#ebe4d6' : PAPER);
+    bg.attr('fill', m === 'raised' ? '#ebedf0' : PAPER);
     svg
       .style('display', null)
       .style('opacity', 0)
@@ -578,10 +578,10 @@ export function createAltViews(app) {
   }
   function ridgeSVG(W2, H2, title = 'India', sub = '') {
     const s = W2 / 842;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}"><rect width="${W2}" height="${H2}" fill="#f6f1e7"/>${ridgeSVGBody(W2, H2, H2 * 0.2, H2 * 0.08, W2 * 0.08, W2 * 0.08, null, '#f6f1e7')}
-      <text x="${W2 / 2}" y="${H2 * 0.07}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${56 * s}" letter-spacing="${14 * s}" fill="#2a1a21">${esc(title.toUpperCase())}</text>
-      ${sub ? `<text x="${W2 / 2}" y="${H2 * 0.07 + 30 * s}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${18 * s}" fill="#6a635a">${esc(sub)}</text>` : ''}
-      <text x="${W2 / 2}" y="${H2 - H2 * 0.035}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${8 * s}" fill="#8f846f">Height along lines of latitude, inside India’s official outline. Heights: ~9 km grid. Made with Classic India.</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}"><rect width="${W2}" height="${H2}" fill="#ffffff"/>${ridgeSVGBody(W2, H2, H2 * 0.2, H2 * 0.08, W2 * 0.08, W2 * 0.08, null, '#ffffff')}
+      <text x="${W2 / 2}" y="${H2 * 0.07}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${56 * s}" letter-spacing="${14 * s}" fill="#18181b">${esc(title.toUpperCase())}</text>
+      ${sub ? `<text x="${W2 / 2}" y="${H2 * 0.07 + 30 * s}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${18 * s}" fill="#63636b">${esc(sub)}</text>` : ''}
+      <text x="${W2 / 2}" y="${H2 - H2 * 0.035}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${8 * s}" fill="#85858d">Height along lines of latitude, inside India’s official outline. Heights: ~9 km grid. Made with Classic India.</text></svg>`;
   }
 
   // morph a state into a circle with the area of somewhere else (used by "How big is a state?")
@@ -615,7 +615,7 @@ export function createAltViews(app) {
     bg.attr('fill', 'none');
     gShapes.selectAll('*').remove();
     gLabels.selectAll('*').remove();
-    const p = gShapes.append('path').attr('d', a).attr('fill', 'rgba(194,24,91,.28)').attr('stroke', '#c2185b').attr('stroke-width', 2);
+    const p = gShapes.append('path').attr('d', a).attr('fill', 'rgba(240,72,62,.28)').attr('stroke', '#f0483e').attr('stroke-width', 2);
     await p
       .transition()
       .delay(250)
@@ -656,7 +656,7 @@ export function createAltViews(app) {
     const fg = focus && I.feat[0].get(focus)?.geometry,
       border = P(fg ? (fg.type === 'Polygon' ? [fg.coordinates] : fg.coordinates).flat() : D.border),
       defs = `<defs><clipPath id="rclip"><path d="${border}" clip-rule="evenodd"/></clipPath></defs>`;
-    let o = defs + `<path d="${border}" transform="${tr(0)}" fill="#cfc4b0" stroke="#2a1a21" stroke-width="1"/>`;
+    let o = defs + `<path d="${border}" transform="${tr(0)}" fill="#cfc4b0" stroke="#18181b" stroke-width="1"/>`;
     let defs2 = '<defs>';
     const uses = [];
     B.forEach((b, i) => {
@@ -668,11 +668,11 @@ export function createAltViews(app) {
       defs2 += `<path id="rb${i}" d="${d}" fill-rule="evenodd" clip-path="url(#rclip)"/>`;
       let u = `<g transform="${tr(b.v)}">`;
       for (let y = th; y > 0; y -= 1.2) u += `<use href="#rb${i}" fill="${wall}" transform="translate(0,${y.toFixed(1)})"/>`;
-      u += `<use href="#rb${i}" fill="${top}" stroke="rgba(37,33,28,.4)" stroke-width=".5"/></g>`;
+      u += `<use href="#rb${i}" fill="${top}" stroke="rgba(24,24,27,.4)" stroke-width=".5"/></g>`;
       uses.push(u);
     });
     o = o.replace('</defs>', defs2.slice(6) + '</defs>') + uses.join('');
-    o += `<path d="${border}" transform="${tr(0)}" fill="none" stroke="#2a1a21" stroke-width="1.2"/>`;
+    o += `<path d="${border}" transform="${tr(0)}" fill="none" stroke="#18181b" stroke-width="1.2"/>`;
     gShapes.html(o);
     gLabels.html(
       `<text x="28" y="${H - rm.bottom - 34}" class="rtitle">${esc(focus ? nameOf(focus) : 'India')}, raised</text><text x="28" y="${H - rm.bottom - 14}" class="rsub">Each step is a height band; heights exaggerated about ${Math.round((lift * 1000) / (T.k / 111.32))}×</text>`,
@@ -720,15 +720,15 @@ export function createAltViews(app) {
           .map(v => `<stop offset="${((1 - v / ym) * 100).toFixed(1)}%" stop-color="${I.terrain.get().tint(v)}"/>`)
           .join('');
       body += `<defs><linearGradient id="${gid}" x1="0" y1="${top}" x2="0" y2="${top + h}" gradientUnits="userSpaceOnUse">${stops}</linearGradient></defs>`;
-      body += `<text x="${m.l}" y="${top - 16 * s}" font-family="EB Garamond,Georgia,serif" font-size="${17 * s}" font-weight="600" fill="#2a1a21">${esc(c.n)}</text>`;
+      body += `<text x="${m.l}" y="${top - 16 * s}" font-family="EB Garamond,Georgia,serif" font-size="${17 * s}" font-weight="600" fill="#18181b">${esc(c.n)}</text>`;
       body += y
         .ticks(4)
         .map(
           v =>
-            `<line x1="${m.l}" x2="${W2 - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e1d8" stroke-width="${0.7 * s}"/><text x="${m.l - 6 * s}" y="${y(v) + 3 * s}" text-anchor="end" font-family="Inter,Helvetica,sans-serif" font-size="${7.5 * s}" fill="#6a635a">${fmt(v)} m</text>`,
+            `<line x1="${m.l}" x2="${W2 - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e6ea" stroke-width="${0.7 * s}"/><text x="${m.l - 6 * s}" y="${y(v) + 3 * s}" text-anchor="end" font-family="Inter,Helvetica,sans-serif" font-size="${7.5 * s}" fill="#63636b">${fmt(v)} m</text>`,
         )
         .join('');
-      body += `<path d="${area(pts)}" fill="url(#${gid})" stroke="#2a1a21" stroke-width="${0.9 * s}"/>`;
+      body += `<path d="${area(pts)}" fill="url(#${gid})" stroke="#18181b" stroke-width="${0.9 * s}"/>`;
       // outside India: hatched
       let run = null;
       pts.forEach((q, i) => {
@@ -736,7 +736,7 @@ export function createAltViews(app) {
         if ((q.inI || i === n) && run != null) {
           const x0 = x(pts[run].d),
             x1 = x(q.d);
-          body += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${h}" fill="#fdf8f7" opacity=".82"/><text x="${(x0 + x1) / 2}" y="${top + h - 6 * s}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${7 * s}" fill="#6a635a">outside India</text>`;
+          body += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${h}" fill="#f7f7f8" opacity=".82"/><text x="${(x0 + x1) / 2}" y="${top + h - 6 * s}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${7 * s}" fill="#63636b">outside India</text>`;
           run = null;
         }
       });
@@ -750,7 +750,7 @@ export function createAltViews(app) {
             const x0 = x(pts[s0].d),
               x1 = x(pts[i].d),
               nm = D.names[st - 1];
-            body += `<rect x="${x0}" y="${band}" width="${x1 - x0}" height="${9 * s}" fill="${i % 2 ? '#e8dfcf' : '#ddd2bd'}"/>${x1 - x0 > nm.length * 4.2 * s ? `<text x="${(x0 + x1) / 2}" y="${band + 21 * s}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${7 * s}" fill="#4a3c2e">${esc(nm)}</text>` : ''}`;
+            body += `<rect x="${x0}" y="${band}" width="${x1 - x0}" height="${9 * s}" fill="${i % 2 ? '#dfe2e7' : '#ddd2bd'}"/>${x1 - x0 > nm.length * 4.2 * s ? `<text x="${(x0 + x1) / 2}" y="${band + 21 * s}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${7 * s}" fill="#3f3f46">${esc(nm)}</text>` : ''}`;
           }
           st = q.st;
           s0 = i;
@@ -770,20 +770,20 @@ export function createAltViews(app) {
           wl = t[0].length * 4.3 * s;
         if (X0 - wl / 2 < m.l || placed.some(([a, b]) => X0 + wl / 2 > a && X0 - wl / 2 < b)) continue;
         placed.push([X0 - wl / 2 - 4 * s, X0 + wl / 2 + 4 * s]);
-        body += `<line x1="${X0}" x2="${X0}" y1="${Y0}" y2="${Y0 - 16 * s}" stroke="#2a1a21" stroke-width="${0.6 * s}"/><text x="${X0}" y="${Y0 - 19 * s}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${8.5 * s}" fill="#2a1a21">${esc(t[0])}</text>`;
+        body += `<line x1="${X0}" x2="${X0}" y1="${Y0}" y2="${Y0 - 16 * s}" stroke="#18181b" stroke-width="${0.6 * s}"/><text x="${X0}" y="${Y0 - 19 * s}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${8.5 * s}" fill="#18181b">${esc(t[0])}</text>`;
       }
       body += [0, 0.25, 0.5, 0.75, 1]
         .map(
           f =>
-            `<text x="${x(L * f)}" y="${top + h + 34 * s}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${7 * s}" fill="#6a635a">${fmt(Math.round((L * f) / 10) * 10)} km</text>`,
+            `<text x="${x(L * f)}" y="${top + h + 34 * s}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${7 * s}" fill="#63636b">${fmt(Math.round((L * f) / 10) * 10)} km</text>`,
         )
         .join('');
-      body += `<text x="${W2 - m.r}" y="${top - 16 * s}" text-anchor="end" font-family="Inter,sans-serif" font-size="${7.5 * s}" fill="#6a635a">${fmt(Math.round(L))} km · heights exaggerated about ${Math.round(L / (W2 - m.l - m.r) / (y.domain()[1] / 1000 / h))}×</text>`;
+      body += `<text x="${W2 - m.r}" y="${top - 16 * s}" text-anchor="end" font-family="Inter,sans-serif" font-size="${7.5 * s}" fill="#63636b">${fmt(Math.round(L))} km · heights exaggerated about ${Math.round(L / (W2 - m.l - m.r) / (y.domain()[1] / 1000 / h))}×</text>`;
     });
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}"><rect width="${W2}" height="${H2}" fill="#f6f1e7"/>
-      <text x="${W2 / 2}" y="${H2 * 0.07}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${44 * s}" fill="#2a1a21">${esc(title)}</text>
-      <text x="${W2 / 2}" y="${H2 * 0.07 + 24 * s}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${16 * s}" fill="#6a635a">${esc(sub)}</text>${body}
-      <text x="${W2 / 2}" y="${H2 - H2 * 0.025}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${7.5 * s}" fill="#8f846f">Heights along straight lines, about 9 km averages, so peaks are lower than real. Towns within 22 km of each line. Made with Classic India.</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}"><rect width="${W2}" height="${H2}" fill="#ffffff"/>
+      <text x="${W2 / 2}" y="${H2 * 0.07}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${44 * s}" fill="#18181b">${esc(title)}</text>
+      <text x="${W2 / 2}" y="${H2 * 0.07 + 24 * s}" text-anchor="middle" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${16 * s}" fill="#63636b">${esc(sub)}</text>${body}
+      <text x="${W2 / 2}" y="${H2 - H2 * 0.025}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${7.5 * s}" fill="#85858d">Heights along straight lines, about 9 km averages, so peaks are lower than real. Towns within 22 km of each line. Made with Classic India.</text></svg>`;
   }
 
   // keep alt views in step with the window

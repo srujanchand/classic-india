@@ -5,6 +5,7 @@
 // and saving as PNG, transparent PNG, a poster or a 10-second turntable video.
 import { fmt, esc } from '../core/stats.js';
 import { rampFor } from '../core/palette.js';
+import { sunPos, snowLine as snowAt } from '../core/sun.js';
 
 export function createRelief(app) {
   const d3 = window.d3,
@@ -26,7 +27,7 @@ export function createRelief(app) {
     [5000, '#e0dad5'],
     [5800, '#fbfaf7'],
   ];
-  const BG = { white: ['#ffffff', 0.26], paper: ['#fdf8f7', 0.3], blue: ['#2e6aa6', 0.45], navy: ['#173e6b', 0.5] };
+  const BG = { white: ['#ffffff', 0.26], paper: ['#f7f7f8', 0.3], blue: ['#2e6aa6', 0.45], navy: ['#173e6b', 0.5] };
   const STY = { real: 'Realistic', spectral: 'Colourful', strata: 'Terraced', data: 'Data' };
   // Terraced looks. The style keeps its old key ('strata') so saved links still work.
   const LOOKS = { colour: 'Colours', clay: 'Clay', paper: 'Paper', wood: 'Wood' };
@@ -187,23 +188,6 @@ export function createRelief(app) {
   const ringsOf = scope => (scope ? (g => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat())(featOf(scope).geometry) : D.border);
   const breathe = () => new Promise(r => setTimeout(r, 0));
 
-  // ---------- the real sun for a place, a date and a time (a standard low-precision solar formula, good to about a degree)
-  function sunPos(ms, lat, lon) {
-    const rad = Math.PI / 180,
-      d = ms / 86400000 - 10957.5, // days from noon, 1 January 2000
-      g = (357.529 + 0.98560028 * d) * rad,
-      q = 280.459 + 0.98564736 * d,
-      L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad,
-      e = (23.439 - 0.00000036 * d) * rad,
-      ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)),
-      dec = Math.asin(Math.sin(e) * Math.sin(L)),
-      gmst = (((18.697374558 + 24.06570982441908 * d) % 24) + 24) % 24,
-      H = (gmst * 15 + lon) * rad - ra,
-      phi = lat * rad,
-      alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)),
-      az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(phi) - Math.sin(phi) * Math.cos(H));
-    return { alt: alt / rad, az: ((az / rad) % 360 + 360) % 360 };
-  }
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   // a date in the chosen month (today, if it is this month), at a time given in India time (UTC + 5:30)
   const dateAt = mins => {
@@ -227,7 +211,7 @@ export function createRelief(app) {
   }
   const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
   // where snow lies, roughly: lowest in late January, highest in late July, higher towards the equator (an estimate, not a survey)
-  const snowLine = lat => 3750 - 1250 * Math.cos((2 * Math.PI * (o.month - 1.5)) / 12) + (32 - lat) * 120;
+  const snowLine = lat => snowAt(lat, o.month);
   const SNOW = d3.rgb('#f3f5f7');
   function snowMix(c, e, lat) {
     if (!o.snow) return c;
@@ -981,13 +965,13 @@ export function createRelief(app) {
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#c2185b', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
+      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#f0483e', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
       scene.add(sliceM);
       const segs = [];
       for (let k = 0; k + 5 < line.length; k += 3) if (Number.isFinite(line[k]) && Number.isFinite(line[k + 3])) segs.push(...line.slice(k, k + 6));
       const lg = new T.BufferGeometry();
       lg.setAttribute('position', new T.Float32BufferAttribute(segs, 3));
-      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#2a1a21' }));
+      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#18181b' }));
       scene.add(sliceL);
     }
     profile(prof, la);
@@ -1012,8 +996,8 @@ export function createRelief(app) {
         .y1(p => y(p[1])),
       top = ins.reduce((b, p) => (p[1] > b[1] ? p : b), ins[0] || [0, 0, 0]);
     $('rlProfT').textContent = `Slice at ${la.toFixed(2)}° N, west to east`;
-    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#c2185b" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#2a1a21" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#6a635a">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#6a635a">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
-      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#2a1a21"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#2a1a21">${fmt(Math.round(top[1]))} m</text>` : ''
+    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#f0483e" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#18181b" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#63636b">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#63636b">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#63636b">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#63636b">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
+      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#18181b"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#18181b">${fmt(Math.round(top[1]))} m</text>` : ''
     }</svg>`;
   }
   const vec = () => new T.Vector3();
@@ -1911,8 +1895,8 @@ export function createRelief(app) {
       const g = c.getContext('2d'),
         [bg] = BG[o.bg],
         dark = o.bg === 'navy' || o.bg === 'blue',
-        ink = dark ? '#f6f1e7' : '#2a1a21',
-        mute = dark ? 'rgba(246,241,231,.75)' : '#6a635a';
+        ink = dark ? '#f6f1e7' : '#18181b',
+        mute = dark ? 'rgba(246,241,231,.75)' : '#63636b';
       g.fillStyle = bg;
       g.fillRect(0, 0, W, H);
       g.drawImage(map, 0, top);

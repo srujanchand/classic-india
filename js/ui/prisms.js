@@ -258,7 +258,7 @@ export function createPrisms(app) {
     hits = hit;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, Wd, Hd);
-    g.fillStyle = '#fdf8f7';
+    g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, Wd, Hd);
     g.lineJoin = 'round';
     for (const [rings, fill, stroke] of out) {
@@ -296,7 +296,7 @@ export function createPrisms(app) {
       if (boxes.some(q => b[0] < q[0] + q[2] && q[0] < b[0] + b[2] && b[1] < q[1] + q[3] && q[1] < b[1] + b[3])) continue;
       boxes.push(b);
       g.fillStyle = 'rgba(255,255,255,.92)';
-      g.strokeStyle = 'rgba(37,33,28,.18)';
+      g.strokeStyle = 'rgba(24,24,27,.18)';
       g.lineWidth = 1;
       g.beginPath();
       g.roundRect(...b, 7);
@@ -306,10 +306,10 @@ export function createPrisms(app) {
       g.moveTo(x, y - 8);
       g.lineTo(x, y);
       g.stroke();
-      g.fillStyle = '#6a635a';
+      g.fillStyle = '#63636b';
       g.font = '600 10.5px Inter,system-ui,sans-serif';
       g.fillText(t1, x, y - 27);
-      g.fillStyle = '#2a1a21';
+      g.fillStyle = '#18181b';
       g.font = '700 13px Inter,system-ui,sans-serif';
       g.fillText(t2, x, y - 13);
     }
@@ -595,7 +595,7 @@ export function createPrisms(app) {
         )
         .join('');
     const m = M[metric],
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><rect width="${Wd}" height="${Hd}" fill="#fdf8f7"/>${body}<text x="24" y="${Hd - 40}" font-family="EB Garamond,Georgia,serif" font-size="26" font-weight="600" fill="#2a1a21">${esc(m[0])}</text><text x="24" y="${Hd - 18}" font-family="Inter,sans-serif" font-size="11" fill="#6a635a">Classic India · ${level ? 'districts' : 'states'} · height and colour show the same number</text></svg>`;
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><rect width="${Wd}" height="${Hd}" fill="#f7f7f8"/>${body}<text x="24" y="${Hd - 40}" font-family="EB Garamond,Georgia,serif" font-size="26" font-weight="600" fill="#18181b">${esc(m[0])}</text><text x="24" y="${Hd - 18}" font-family="Inter,sans-serif" font-size="11" fill="#63636b">Classic India · ${level ? 'districts' : 'states'} · height and colour show the same number</text></svg>`;
     I.save(new Blob([svg], { type: 'image/svg+xml' }), `india-prisms-${metric}.svg`);
   }
 

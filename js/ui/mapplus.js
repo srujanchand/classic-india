@@ -242,19 +242,19 @@ export function createMapPlus(app) {
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
     g.scale(s, s);
-    g.fillStyle = '#fdf8f7';
+    g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, W, H + head + foot);
     const selN = I.selected?.()?.id ? I.feat[I.selected().lay]?.get(I.selected().id)?.properties.n : '';
     const title = cur ? `${cur.label}, by ${cur.lay === 0 ? 'state' : 'district'}` : selN || 'India',
       sub = cur ? cur.find : 'States, rivers and relief';
-    g.fillStyle = '#c2185b';
+    g.fillStyle = '#f0483e';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA', 24, 32);
-    g.fillStyle = '#2a1a21';
+    g.fillStyle = '#18181b';
     g.font = `600 ${W < 600 ? 24 : 32}px ${serif}`;
     g.fillText(title, 24, 72, W - 130);
     g.font = `15px ${sans}`;
-    g.fillStyle = '#46403a';
+    g.fillStyle = '#3f3f46';
     g.fillText(sub, 24, 102, W - 130);
     g.drawImage(map, 0, head, W, H);
     // signature: a small India in the header, with the saved view outlined on it
@@ -274,7 +274,7 @@ export function createMapPlus(app) {
         lpath = d3.geoPath(lp, g);
       g.beginPath();
       feats.forEach(f => lpath(f));
-      g.fillStyle = '#d9cfbd';
+      g.fillStyle = '#d5d8dd';
       g.fill();
       const a0 = I.llAt?.(0, 0, v.t),
         a1 = I.llAt?.(W, H, v.t);
@@ -284,7 +284,7 @@ export function createMapPlus(app) {
           w = Math.max(4, p1[0] - p0[0]),
           h = Math.max(4, p1[1] - p0[1]);
         g.lineWidth = 1.6;
-        g.strokeStyle = '#c2185b';
+        g.strokeStyle = '#f0483e';
         g.strokeRect(p0[0], p0[1], w, h);
       }
     }
@@ -295,7 +295,7 @@ export function createMapPlus(app) {
       by = head + H - 22;
     g.fillStyle = 'rgba(255,255,255,.9)';
     g.fillRect(16, by - 22, bw + 80, 32);
-    g.fillStyle = '#2a1a21';
+    g.fillStyle = '#18181b';
     g.fillRect(24, by - 4, bw, 4);
     g.font = `600 12px ${sans}`;
     g.fillText(`${fmt(nk)} km`, 30 + bw, by + 1);
@@ -316,18 +316,18 @@ export function createMapPlus(app) {
       items.forEach(([col, t], j) => {
         g.fillStyle = col;
         g.fillRect(24 + j * lw, y, lw - 4, 12);
-        g.fillStyle = '#46403a';
+        g.fillStyle = '#3f3f46';
         g.font = `12.5px ${sans}`;
         g.fillText(t, 24 + j * lw, y + 30, lw - 6);
       });
       y += 54;
     }
-    g.fillStyle = '#6a635a';
+    g.fillStyle = '#63636b';
     g.font = `12.5px ${sans}`;
     g.fillText(`Sources: ${cur ? cur.src + '; ' : ''}Survey of India outline; heights, rivers, roads, railways, ports and airports as drawn on the map (Natural Earth, OurAirports and the map’s elevation grid).`, 24, y + 10, W - 230);
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
     g.font = `600 12.5px ${sans}`;
-    g.fillStyle = '#2a1a21';
+    g.fillStyle = '#18181b';
     g.fillText(stamp, W - 24 - g.measureText(stamp).width, y + 10);
     c.toBlob(b => b && I.save(b, `${(cur ? 'india-' + cur.k : title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-view.png`), 'image/png');
   }

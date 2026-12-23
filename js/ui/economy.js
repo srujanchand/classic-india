@@ -104,7 +104,7 @@ export function createEconomy(app) {
       ymax = d3.max(ser.flat(), p => p[1]),
       y = d3.scaleLinear([0, ymax * 1.05], [H - m.b, m.t]).nice(4),
       line = d3.line(p => x(p[0]), p => y(p[1])),
-      col = ['#33823f', '#6a635a'],
+      col = ['#33823f', '#63636b'],
       ticks = y.ticks(4),
       last = ser.map(s => s[s.length - 1]);
     // end labels, nudged apart if they would touch
@@ -122,11 +122,11 @@ export function createEconomy(app) {
       )
       .join('');
     return `<svg class="ectrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Income per person, ${esc(name)} against India, ${fy(E.y0)} to ${fy(last[0][0])}: from ${rs(ser[0][0][1])} to ${rs(last[0][1])}; India from ${rs(ser[1][0][1])} to ${rs(last[1][1])}.">
-      ${ticks.map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#ebe4d6"/><text x="${m.l - 6}" y="${y(t) + 3.5}" text-anchor="end">${t ? (t / 1e5).toFixed(t % 1e5 ? 1 : 0) + ' lakh' : '0'}</text>`).join('')}
+      ${ticks.map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="#ebedf0"/><text x="${m.l - 6}" y="${y(t) + 3.5}" text-anchor="end">${t ? (t / 1e5).toFixed(t % 1e5 ? 1 : 0) + ' lakh' : '0'}</text>`).join('')}
       ${[E.y0, 2017, 2021, last[0][0]].filter((v, i, a) => a.indexOf(v) === i).map(t => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${fy(t)}</text>`).join('')}
       <path d="${line(ser[1])}" fill="none" stroke="${col[1]}" stroke-width="2" stroke-dasharray="4 3"/>
       <path d="${line(ser[0])}" fill="none" stroke="${col[0]}" stroke-width="2.2"/>
-      ${last.map((p, i) => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="${col[i]}"/><text x="${x(p[0]) + 6}" y="${ly[i] + 3.5}" class="ecl" fill="${i ? '#46403a' : '#12522a'}">${i ? 'India' : esc(name.length > 11 ? name.split(' ')[0] : name)}</text>`).join('')}
+      ${last.map((p, i) => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="${col[i]}"/><text x="${x(p[0]) + 6}" y="${ly[i] + 3.5}" class="ecl" fill="${i ? '#3f3f46' : '#12522a'}">${i ? 'India' : esc(name.length > 11 ? name.split(' ')[0] : name)}</text>`).join('')}
       ${pts}</svg>`;
   }
 

@@ -144,10 +144,10 @@ export function createUTs(app) {
     }
     g.beginPath();
     path(it.f);
-    g.fillStyle = '#c2185b';
+    g.fillStyle = '#f0483e';
     g.fill();
     g.lineWidth = 1;
-    g.strokeStyle = '#8e0f42';
+    g.strokeStyle = '#b8261d';
     g.stroke();
     // too small to see at this scale: ring it
     const [[x0, y0], [x1, y1]] = path.bounds(it.f);
@@ -155,7 +155,7 @@ export function createUTs(app) {
       g.beginPath();
       g.arc((x0 + x1) / 2, (y0 + y1) / 2, 9, 0, Math.PI * 2);
       g.lineWidth = 1.6;
-      g.strokeStyle = '#8e0f42';
+      g.strokeStyle = '#b8261d';
       g.stroke();
     }
     if (it.cap) {
@@ -166,7 +166,7 @@ export function createUTs(app) {
         g.fillStyle = '#fff';
         g.fill();
         g.lineWidth = 1.5;
-        g.strokeStyle = '#2a1a21';
+        g.strokeStyle = '#18181b';
         g.stroke();
       }
     }
@@ -189,12 +189,12 @@ export function createUTs(app) {
     g.fill();
     g.beginPath();
     for (const f of I.feat[0].values()) lpath(f);
-    g.fillStyle = '#d9cfbd';
+    g.fillStyle = '#d5d8dd';
     g.fill();
     const lc = lp(c);
     g.beginPath();
     g.arc(lc[0], lc[1], 3.2, 0, Math.PI * 2);
-    g.fillStyle = '#c2185b';
+    g.fillStyle = '#f0483e';
     g.fill();
     g.lineWidth = 1.2;
     g.strokeStyle = '#fff';
@@ -203,7 +203,7 @@ export function createUTs(app) {
     const ppk = pr.scale() / R,
       km = niceKm(Math.max(0.1, (W * 0.28) / ppk)),
       L = km * ppk;
-    g.fillStyle = '#2a1a21';
+    g.fillStyle = '#18181b';
     g.fillRect(12, H - 14, L, 2.5);
     g.font = '600 11px Inter, system-ui, sans-serif';
     g.fillText(`${km >= 1 ? fmt(km) : km} km`, 16 + L, H - 10);
@@ -284,7 +284,7 @@ export function createUTs(app) {
           } else {
             const [[a, b], [cc, d]] = d3.geoBounds(it.f);
             I.fitBounds(a, b, cc, d, 0.35);
-            I.setMarks({ title: it.name, paths: [{ rings: polysOf(it.f.geometry).map(p => p[0]), color: '#c2185b', w: 2.5 }], legend: [['#c2185b', it.name]] });
+            I.setMarks({ title: it.name, paths: [{ rings: polysOf(it.f.geometry).map(p => p[0]), color: '#f0483e', w: 2.5 }], legend: [['#f0483e', it.name]] });
           }
         }),
     );

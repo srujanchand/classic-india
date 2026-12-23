@@ -206,7 +206,7 @@ export function createTrueSize(app) {
     const g = c.getContext('2d'),
       path = d3.geoPath(T.proj, g);
     g.scale(dpr, dpr);
-    g.fillStyle = '#fdf8f7';
+    g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, w, h);
     g.fillStyle = MAP.sea;
     if (T.view === 'merc') g.fillRect(0, 0, w, h);
@@ -224,7 +224,7 @@ export function createTrueSize(app) {
     for (const c2 of W.countries) path(c2.f);
     g.fillStyle = MAP.neighbour;
     g.fill();
-    g.strokeStyle = '#cdc6b9';
+    g.strokeStyle = '#cfd2d8';
     g.lineWidth = 0.6;
     g.stroke();
     g.beginPath();
@@ -235,7 +235,7 @@ export function createTrueSize(app) {
     if (W.inner.coordinates.length) {
       g.beginPath();
       path(W.inner);
-      g.strokeStyle = zk > 2.2 ? 'rgba(107,90,72,.75)' : 'rgba(107,90,72,.35)';
+      g.strokeStyle = zk > 2.2 ? 'rgba(110,114,124,.75)' : 'rgba(110,114,124,.35)';
       g.lineWidth = zk > 2.2 ? 0.8 : 0.5;
       g.stroke();
     }
@@ -259,9 +259,9 @@ export function createTrueSize(app) {
       if (taken.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
       taken.push(box);
       g.lineWidth = 3;
-      g.strokeStyle = 'rgba(247,242,232,.9)';
+      g.strokeStyle = 'rgba(255,255,255,.9)';
       g.strokeText(c2.n, p[0], p[1]);
-      g.fillStyle = '#6a635a';
+      g.fillStyle = '#63636b';
       g.fillText(c2.n, p[0], p[1]);
     }
     return c;
@@ -332,7 +332,7 @@ export function createTrueSize(app) {
         if (t2) {
           g.font = '600 12px Inter,system-ui,sans-serif';
           const w2 = g.measureText(t2).width + 14;
-          g.fillStyle = 'rgba(37,33,28,.88)';
+          g.fillStyle = 'rgba(24,24,27,.88)';
           g.beginPath();
           g.roundRect(p[0] - w2 / 2, y + 10, w2, 20, 10);
           g.fill();
@@ -629,20 +629,20 @@ export function createTrueSize(app) {
     c.height = Math.round(h + head + foot);
     const g = c.getContext('2d'),
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#fdf8f7';
+    g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(src, 0, head);
     g.scale(u, u);
     const W0 = w / u,
       s0 = T.shapes[T.shapes.length - 1];
-    g.fillStyle = '#c2185b';
+    g.fillStyle = '#f0483e';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA · TRUE SIZE', 24, 34);
-    g.fillStyle = '#2a1a21';
+    g.fillStyle = '#18181b';
     g.font = `600 30px "EB Garamond", Georgia, serif`;
     g.fillText(s0 ? `${s0.n} is ${readout(s0).like.replace('About ', 'about ')}` : 'True size', 24, 76, W0 - 48);
     g.font = `14px ${sans}`;
-    g.fillStyle = '#46403a';
+    g.fillStyle = '#3f3f46';
     g.fillText(T.view === 'merc' ? 'Mercator view: land near the poles is drawn too big. Moved shapes keep their true size.' : 'Equal Earth view: every size on the map is true.', 24, 102, W0 - 48);
     let y = (head + h) / u + 30;
     g.font = `14px ${sans}`;
@@ -650,11 +650,11 @@ export function createTrueSize(app) {
       const r = readout(sh);
       g.fillStyle = sh.col;
       g.fillRect(24, y - 11, 12, 12);
-      g.fillStyle = '#2a1a21';
+      g.fillStyle = '#18181b';
       g.fillText(`${sh.n} · ${r.area} · ${r.where}`, 44, y, W0 - 70);
       y += 26;
     }
-    g.fillStyle = '#6a635a';
+    g.fillStyle = '#63636b';
     g.font = `12px ${sans}`;
     g.fillText('Countries: Natural Earth, de facto borders. India: official outline. Areas measured on the globe.', 24, c.height / u - 18, W0 - 220);
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;

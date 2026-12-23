@@ -19,9 +19,9 @@ export function createStudio(app) {
     BLUE = RAMPS.neutral, // here colour belongs to the two places, so the data itself is neutral
     A_COL = '#6a4fc9',
     B_COL = '#d17d05', // the first two validated categorical colours
-    INK = '#2a1a21',
-    MUTE = '#6a635a',
-    HAIR = '#e6e1d8',
+    INK = '#18181b',
+    MUTE = '#63636b',
+    HAIR = '#e6e6ea',
     SURF = '#ffffff',
     MEAS = [
       ['none', 'Just the map'],
@@ -395,8 +395,8 @@ export function createStudio(app) {
       svg
         .append('polygon')
         .attr('points', d3.range(n).map(i => pt(i, v).join(',')).join(' '))
-        .attr('fill', v === 100 ? '#faf6ee' : 'none')
-        .attr('stroke', v === 50 ? '#b9ad9a' : HAIR)
+        .attr('fill', v === 100 ? '#f7f7f8' : 'none')
+        .attr('stroke', v === 50 ? '#b4b7be' : HAIR)
         .attr('stroke-width', v === 50 ? 1.4 : 1)
         .attr('stroke-dasharray', v === 50 ? '4 3' : null);
     DIMS.forEach((d, i) => {
@@ -478,11 +478,11 @@ export function createStudio(app) {
     svg.attr('aria-label', `People living within a distance. Within 50 km: ${A.name} ${ppl(at(50)[0])}, ${B.name} ${ppl(at(50)[1])}. Within 100 km: ${ppl(at(100)[0])} and ${ppl(at(100)[1])}. Within 300 km: ${ppl(at(300)[0])} and ${ppl(at(300)[1])}.`);
     const gy = svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(v => (v ? +(v / 1e7).toFixed(1) + ' crore' : '0')));
     gy.select('.domain').remove();
-    gy.selectAll('line').attr('stroke', '#eee8dc');
+    gy.selectAll('line').attr('stroke', '#ebedf0');
     gy.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
     const gx = svg.append('g').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).tickValues(w < 500 ? [0, 100, 200, 300] : [0, 50, 100, 150, 200, 250, 300]).tickFormat(v => v + ' km'));
-    gx.select('.domain').attr('stroke', '#cfc6b4');
-    gx.selectAll('line').attr('stroke', '#cfc6b4');
+    gx.select('.domain').attr('stroke', '#cacad0');
+    gx.selectAll('line').attr('stroke', '#cacad0');
     gx.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
     const line = d3.line(q => x(q[0]), q => y(q[1])).curve(d3.curveMonotoneX);
     [ca, cb].forEach((c, j) => svg.append('path').attr('d', line(c)).attr('fill', 'none').attr('stroke', col(j)).attr('stroke-width', 2.5));
@@ -614,8 +614,8 @@ export function createStudio(app) {
       svg = d3.create('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('class', 'ststrip');
     svg.attr('aria-label', `${S.C.DM[m][0]} for each district. ${S.its.map((it, i) => `${it.name}: ${sets[i].length} districts, from ${sets[i].length ? f(d3.min(sets[i], q => q[1])) : '–'} to ${sets[i].length ? f(d3.max(sets[i], q => q[1])) : '–'}`).join('. ')}.`);
     const gx = svg.append('g').attr('transform', `translate(0,${h - 26})`).call(d3.axisBottom(x).ticks(6, log ? '~s' : undefined).tickFormat(log ? d3.format('~s') : v => f(v)));
-    gx.select('.domain').attr('stroke', '#cfc6b4');
-    gx.selectAll('line').attr('stroke', '#cfc6b4');
+    gx.select('.domain').attr('stroke', '#cacad0');
+    gx.selectAll('line').attr('stroke', '#cacad0');
     gx.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
     if (india != null) {
       svg.append('line').attr('x1', x(india)).attr('x2', x(india)).attr('y1', 6).attr('y2', h - 26).attr('stroke', MUTE).attr('stroke-dasharray', '3 3');
@@ -623,7 +623,7 @@ export function createStudio(app) {
     }
     sets.forEach((set, i) => {
       const cy = 22 + rowH * i + rowH / 2;
-      svg.append('line').attr('x1', ml).attr('x2', w - mr).attr('y1', cy).attr('y2', cy).attr('stroke', '#efe9de');
+      svg.append('line').attr('x1', ml).attr('x2', w - mr).attr('y1', cy).attr('y2', cy).attr('stroke', '#ebedf0');
       svg.append('text').attr('x', 0).attr('y', cy + 4).attr('font-family', font).attr('font-size', 13).attr('font-weight', 600).attr('fill', INK).text(S.its[i].name.length > (w < 500 ? 10 : 15) ? S.its[i].name.slice(0, w < 500 ? 9 : 14) + '…' : S.its[i].name);
       // a simple beeswarm: dots that would overlap move up or down
       const placed = [];
@@ -1097,7 +1097,7 @@ export function createStudio(app) {
     const g = c.getContext('2d'),
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#fdf8f7';
+    g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, Wd, Hc);
     // a title that states the finding, a subtitle with the numbers, the names as the kicker
     if (app.city.ready()) S.conc = S.its.map(it => app.city.concentration(it));
@@ -1118,7 +1118,7 @@ export function createStudio(app) {
     g.fillStyle = INK;
     let y = wrapText(g, title, 48, 108, Wd - 96, 50) + 36;
     g.font = `21px ${sans}`;
-    g.fillStyle = '#46403a';
+    g.fillStyle = '#3f3f46';
     y = wrapText(g, sub, 48, y, Wd - 96, 30) + 28;
     if (g0) {
       const svg = spiderSVG(480, 420, true),

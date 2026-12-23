@@ -66,10 +66,10 @@ export function createAround(app) {
   }
   const shape = x => {
     const f = feats?.get(x.n);
-    if (x.pt || !f) return `<svg viewBox="0 0 44 44" aria-hidden="true">${[[20, 8], [23, 14], [20, 20], [24, 26], [21, 32], [22, 38]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="1.9" fill="${x.c}" stroke="#2a1a21" stroke-width=".6"/>`).join('')}</svg>`;
+    if (x.pt || !f) return `<svg viewBox="0 0 44 44" aria-hidden="true">${[[20, 8], [23, 14], [20, 20], [24, 26], [21, 32], [22, 38]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="1.9" fill="${x.c}" stroke="#18181b" stroke-width=".6"/>`).join('')}</svg>`;
     const c = d3.geoCentroid(f),
       p = d3.geoAzimuthalEqualArea().rotate([-c[0], -c[1]]).fitExtent([[3, 3], [41, 41]], f);
-    return `<svg viewBox="0 0 44 44" aria-hidden="true"><path d="${d3.geoPath(p.precision(0.5)).digits(1)(f)}" fill="${x.c}" stroke="#2a1a21" stroke-width=".6" stroke-linejoin="round"/></svg>`;
+    return `<svg viewBox="0 0 44 44" aria-hidden="true"><path d="${d3.geoPath(p.precision(0.5)).digits(1)(f)}" fill="${x.c}" stroke="#18181b" stroke-width=".6" stroke-linejoin="round"/></svg>`;
   };
   function row(x) {
     const st = states(x.n);

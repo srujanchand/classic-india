@@ -74,8 +74,8 @@ export function createMatrix(app) {
     if (p.ring) m.paths.push({ rings: p.ring, color: p.color, w: 2.5 });
     if (p.city) m.dots.push({ lo: p.city[0], la: p.city[1], color: p.color, r: 5 });
     for (const t of p.towns || []) {
-      m.dots.push({ lo: t[1], la: t[2], color: '#2a1a21', r: 3 });
-      m.text.push([t[1], t[2], t[0], '#2a1a21']);
+      m.dots.push({ lo: t[1], la: t[2], color: '#18181b', r: 3 });
+      m.text.push([t[1], t[2], t[0], '#18181b']);
     }
     cv._T = T;
     // small maps stay plain: shading, state lines and the few towns named here
@@ -260,16 +260,16 @@ export function createMatrix(app) {
     const g = c.getContext('2d'),
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#fdf8f7';
+    g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, Wd, Hc);
-    g.fillStyle = '#c2185b';
+    g.fillStyle = '#f0483e';
     g.font = `600 20px ${sans}`;
     g.fillText(('India in small maps · ' + SETS[M.set].n).toUpperCase(), 48, 62);
-    g.fillStyle = '#2a1a21';
+    g.fillStyle = '#18181b';
     g.font = `600 46px ${serif}`;
     wrap(g, F.title, 48, 118, Wd - 96, 54);
     g.font = `22px ${sans}`;
-    g.fillStyle = '#46403a';
+    g.fillStyle = '#3f3f46';
     wrap(g, F.sub, 48, 200, Wd - 96, 30);
     keys.forEach((k, i) => {
       const x = 48 + (i % cols) * (pw + 28),
@@ -280,12 +280,12 @@ export function createMatrix(app) {
       document.body.append(off);
       paintPanel(off, p);
       g.font = `600 24px ${sans}`;
-      g.fillStyle = '#2a1a21';
+      g.fillStyle = '#18181b';
       g.fillText(SHORT[k], x, y + 26);
       const v = nat(M.C, k);
       if (Number.isFinite(v)) {
         g.font = `20px ${sans}`;
-        g.fillStyle = '#6a635a';
+        g.fillStyle = '#63636b';
         g.fillText('India ' + meta(M.C, k)[1](v), x + g.measureText(SHORT[k]).width + 40, y + 26);
       }
       g.drawImage(off, x, y + 40, pw, ph);
@@ -295,12 +295,12 @@ export function createMatrix(app) {
       items.forEach(([col, t], j) => {
         g.fillStyle = col;
         g.fillRect(x + j * lw, y + 52 + ph, lw - 3, 12);
-        g.fillStyle = '#46403a';
+        g.fillStyle = '#3f3f46';
         g.font = `15px ${sans}`;
         g.fillText(t, x + j * lw, y + 86 + ph);
       });
     });
-    g.fillStyle = '#6a635a';
+    g.fillStyle = '#63636b';
     g.font = `16px ${sans}`;
     g.fillText(M.set === 'economy' ? `RBI Handbook of Statistics 2025-26 (National Statistics Office), state income ${app.econ.fy(app.econ.Y)}. Each map has its own scale, in five groups of states with round breaks.` : 'Census of India 2011, district tables, on 2011 district boundaries. Each map has its own scale, in five groups of districts with round breaks.', 48, Hc - 40);
     g.font = `600 16px ${sans}`;

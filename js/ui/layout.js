@@ -221,8 +221,8 @@ export function createLayout(app) {
     el.addEventListener(
       'scroll',
       e => {
-        const h = el.querySelector('.phead h3, h2.ph'),
-          on = e.target.scrollTop > 48 && !!h && !el.querySelector('.ftabs');
+        const h = el.querySelector('.phead h3, h2.ph, .ftabs [aria-pressed=true]'),
+          on = e.target.scrollTop > 48 && !!h && !el.querySelector('.stnav');
         if (on) top.textContent = h.textContent;
         el.classList.toggle('scrolled', on);
       },
