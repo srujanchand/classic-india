@@ -1,6 +1,7 @@
 // Islands and Union Territories: a full page of small maps, one per Union Territory or island,
 // side by side in a grid. Each is drawn on its own canvas, either fitted to its card or all at one scale.
 import { fmt, esc } from '../core/stats.js';
+import { MAP } from '../core/palette.js';
 
 export function createUTs(app) {
   const d3 = window.d3,
@@ -128,7 +129,7 @@ export function createUTs(app) {
     if (pr.scale() / R > 16) pr.scale(16 * R);
     const path = d3.geoPath(pr, g),
       sea = it.kind === 'island' || /Andaman|Lakshadweep|Puducherry|Daman/.test(it.name);
-    g.fillStyle = sea ? '#e3edf3' : '#f4efe5';
+    g.fillStyle = sea ? MAP.sea : MAP.land;
     g.fillRect(0, 0, W, H);
     // the neighbours, faint, for context
     g.lineWidth = 0.8;
@@ -136,14 +137,14 @@ export function createUTs(app) {
       if (it.kind === 'ut' && id === it.id) continue;
       g.beginPath();
       path(f);
-      g.fillStyle = '#ebe3d4';
+      g.fillStyle = MAP.neighbour;
       g.fill();
-      g.strokeStyle = '#fffdf8';
+      g.strokeStyle = '#ffffff';
       g.stroke();
     }
     g.beginPath();
     path(it.f);
-    g.fillStyle = '#b4552f';
+    g.fillStyle = '#bf4a26';
     g.fill();
     g.lineWidth = 1;
     g.strokeStyle = '#7a2a17';
@@ -165,7 +166,7 @@ export function createUTs(app) {
         g.fillStyle = '#fff';
         g.fill();
         g.lineWidth = 1.5;
-        g.strokeStyle = '#2b2620';
+        g.strokeStyle = '#25211c';
         g.stroke();
       }
     }
@@ -182,7 +183,7 @@ export function createUTs(app) {
         { type: 'FeatureCollection', features: [...I.feat[0].values()] },
       ),
       lpath = d3.geoPath(lp, g);
-    g.fillStyle = 'rgba(255,253,248,.92)';
+    g.fillStyle = 'rgba(255,255,255,.92)';
     g.beginPath();
     g.roundRect ? g.roundRect(lx, ly, lw, lh, 6) : g.rect(lx, ly, lw, lh);
     g.fill();
@@ -193,7 +194,7 @@ export function createUTs(app) {
     const lc = lp(c);
     g.beginPath();
     g.arc(lc[0], lc[1], 3.2, 0, Math.PI * 2);
-    g.fillStyle = '#b4432a';
+    g.fillStyle = '#bf4a26';
     g.fill();
     g.lineWidth = 1.2;
     g.strokeStyle = '#fff';
@@ -202,7 +203,7 @@ export function createUTs(app) {
     const ppk = pr.scale() / R,
       km = niceKm(Math.max(0.1, (W * 0.28) / ppk)),
       L = km * ppk;
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.fillRect(12, H - 14, L, 2.5);
     g.font = '600 11px Inter, system-ui, sans-serif';
     g.fillText(`${km >= 1 ? fmt(km) : km} km`, 16 + L, H - 10);
@@ -283,7 +284,7 @@ export function createUTs(app) {
           } else {
             const [[a, b], [cc, d]] = d3.geoBounds(it.f);
             I.fitBounds(a, b, cc, d, 0.35);
-            I.setMarks({ title: it.name, paths: [{ rings: polysOf(it.f.geometry).map(p => p[0]), color: '#b4432a', w: 2.5 }], legend: [['#b4432a', it.name]] });
+            I.setMarks({ title: it.name, paths: [{ rings: polysOf(it.f.geometry).map(p => p[0]), color: '#bf4a26', w: 2.5 }], legend: [['#bf4a26', it.name]] });
           }
         }),
     );
