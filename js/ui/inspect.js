@@ -1,9 +1,10 @@
 // The map: India's borders drawn as crisp vectors (D3 zoom, canvas on screen, SVG/PDF for print). Layers: soft relief, contours every 100–1,000 m, sea-depth lines, rivers by size, states, districts,
 // lines of actual control, the Natural Earth coast for comparison, and the points each border is drawn through.
 // One renderer draws the screen and the poster PNG; one SVG writer makes the SVG and the PDF.
-import { createTopo } from '../core/topo.js';
 import { createTerrain } from './terrain.js';
 import { fmt, esc } from '../core/stats.js';
+import { MAP } from '../core/palette.js';
+import { createTopo } from '../core/topo.js';
 
 export function createInspector(app) {
   const d3 = window.d3,
@@ -158,7 +159,7 @@ export function createInspector(app) {
     d.setTransform(1, 0, 0, 1, 0, 0);
     d.globalCompositeOperation = 'source-over';
     d.clearRect(0, 0, w, h);
-    d.fillStyle = 'rgba(241,236,226,.84)';
+    d.fillStyle = 'rgba(250,247,242,.84)';
     d.fillRect(0, 0, w, h);
     d.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
     d.globalCompositeOperation = 'destination-out';
@@ -167,7 +168,7 @@ export function createInspector(app) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(dimCv, 0, 0);
     g.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
-    g.shadowColor = 'rgba(43,38,32,.3)';
+    g.shadowColor = 'rgba(37,33,28,.3)';
     g.shadowBlur = 14 * o.s;
     g.shadowOffsetY = 4 * o.s;
     g.setLineDash([]);
@@ -319,6 +320,8 @@ export function createInspector(app) {
       .map(m => ({ v: m.value, rings: open(m.coordinates.flat(), D.W, D.H, (x, y) => [D.lon0 + x / D.R, D.lat1 - y / D.R]) }));
     for (const m of Gm.contours) m.p = pathOf(m.rings, false);
     for (const m of Gm.isobaths) m.p = pathOf(m.rings, false);
+    const all = Gm.isobaths.flatMap(m => m.rings.flat());
+    if (all.length) isoBox = [d3.min(all, q => q[0]), d3.max(all, q => q[0]), d3.min(all, q => q[1]), d3.max(all, q => q[1])];
     return (relief = { img: c, box });
   }
 
@@ -399,7 +402,7 @@ export function createInspector(app) {
     if (INF && L.rail && kmPx < 3) it.push(['rl', 'Railway']);
     if (INF && L.urban && kmPx < 4) it.push(['ub', 'Built-up area']);
     if (INF && L.airports && kmPx < 2.5) it.push(['ap', 'Airport']);
-    if (INF?.ports && L.ports && kmPx < 4.5) it.push(['pt', 'Sea port']);
+    if (INF?.ports && L.ports && kmPx < 3) it.push(['pt', 'Sea port']);
     if (L.states) it.push(['s', 'State']);
     if (L.districts || autoD(t)) it.push(['d', 'District (2011)']);
     if (L.defacto) it.push(['c', 'Line of actual control']);
@@ -420,13 +423,34 @@ export function createInspector(app) {
   }
 
   // ---- the renderer: everything is drawn in world units, so lines stay sharp at any zoom and any pixel density
-  const INK = '#2b2620',
-    LAND = '#f8f4ea',
-    NEIGH = '#ece7dc',
-    SEA = '#d9e4e8',
-    WATER = '#3f7fae';
-  const PAPER = '#f1ece2',
+  const { ink: INK, land: LAND, neighbour: NEIGH, sea: SEA, water: WATER } = MAP;
+  const PAPER = '#faf7f2',
     BOX = [65.5, 99.5, 4.5, 38.5]; // lon west, east, lat south, north: the extent of the land data
+  // the rest of the region, so the sea and the neighbours run to the edge of the screen (loaded after the first view)
+  let stOrder = null;
+  let isoBox = null; // lon west, east, lat south, north of the depth lines
+  let world = null,
+    worldQ = null;
+  const NEARBY = [['PAKISTAN', 68.6, 28.4], ['CHINA', 90.5, 33.6], ['NEPAL', 83.6, 28.45], ['BHUTAN', 90.45, 27.45], ['BANGLADESH', 89.6, 24.1], ['MYANMAR', 96, 21.6], ['SRI LANKA', 80.75, 7.5], ['AFGHANISTAN', 65.6, 33.6], ['IRAN', 57, 31.5], ['THAILAND', 101, 16.2], ['OMAN', 56.6, 20.6], ['INDONESIA', 98.6, 2.6]];
+  const loadWorld = () =>
+    (worldQ ??= fetch('data/world.topo.json')
+      .then(r => r.json())
+      .then(j => {
+        const w = new Path2D();
+        for (const f of createTopo(j).features('countries')) {
+          const ps = f.geometry?.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry?.coordinates || [];
+          for (const rings of ps) {
+            if (!rings[0].some(([a, b]) => a > 20 && a < 150 && b > -40 && b < 75)) continue;
+            for (const r of rings) {
+              r.forEach(([a, b], k) => (k ? w.lineTo(wx(a), wz(b)) : w.moveTo(wx(a), wz(b))));
+              w.closePath();
+            }
+          }
+        }
+        world = w;
+        draw();
+      })
+      .catch(() => {}));
   function render(g, T, W, H, o = {}) {
     const lw = w => w / T.k;
     g.save();
@@ -442,7 +466,40 @@ export function createInspector(app) {
       g.stroke(p);
     };
     if (L.relief && relief)
-      for (const m of Gm.isobaths) line(m.p, m.v >= 1000 && m.v % 1000 === 0 ? 0.8 : 0.6, `rgba(63,127,174,${m.v === 200 ? 0.55 : 0.32})`);
+      for (const m of Gm.isobaths) line(m.p, m.v >= 1000 && m.v % 1000 === 0 ? 0.8 : 0.6, `rgba(47,120,168,${m.v === 200 ? 0.55 : 0.32})`);
+    const bx0 = wx(BOX[0]),
+      bx1 = wx(BOX[1]),
+      bz0 = wz(BOX[3]),
+      bz1 = wz(BOX[2]);
+    if (world && !o.print) {
+      // depth lines fade out into the open sea; then the land beyond the detailed area
+      const q = isoBox || BOX,
+        ix0 = wx(q[0]),
+        ix1 = wx(q[1]),
+        iz0 = wz(q[3]),
+        iz1 = wz(q[2]),
+        f = 3 * geo.KX,
+        m = 1,
+        rgb = `${parseInt(SEA.slice(1, 3), 16)},${parseInt(SEA.slice(3, 5), 16)},${parseInt(SEA.slice(5, 7), 16)}`,
+        edge = (ax, ay, ex, ey, x, y, w, h) => {
+          const gr = g.createLinearGradient(ax, ay, ex, ey);
+          gr.addColorStop(0, `rgba(${rgb},1)`);
+          gr.addColorStop(1, `rgba(${rgb},0)`);
+          g.fillStyle = gr;
+          g.fillRect(x, y, w, h);
+        };
+      edge(ix0, 0, ix0 + f, 0, ix0 - m, iz0 - m, f + m, iz1 - iz0 + 2 * m);
+      edge(ix1, 0, ix1 - f, 0, ix1 - f, iz0 - m, f + m, iz1 - iz0 + 2 * m);
+      edge(0, iz1, 0, iz1 - f, ix0 - m, iz1 - f, ix1 - ix0 + 2 * m, f + m);
+      g.save();
+      const out = new Path2D();
+      out.rect(-400, -400, 800, 800);
+      out.rect(bx0 + 0.02, bz0 + 0.02, bx1 - bx0 - 0.04, bz1 - bz0 - 0.04);
+      g.clip(out, 'evenodd');
+      g.fillStyle = NEIGH;
+      g.fill(world, 'evenodd');
+      g.restore();
+    }
     g.fillStyle = NEIGH;
     g.fill(P.land, 'evenodd');
     g.fillStyle = LAND;
@@ -455,12 +512,8 @@ export function createInspector(app) {
       g.imageSmoothingQuality = 'high';
       const b = relief.box,
         kmR = 111 / T.k;
-      g.globalAlpha = o.print ? 1 : kmR > 3 ? 1 : kmR > 1 ? 0.85 : 0.7;
+      g.globalAlpha = o.print ? 1 : kmR > 3 ? 0.9 : kmR > 1 ? 0.85 : 0.7;
       g.drawImage(relief.img, wx(b.lo0), wz(b.la1), b.w * geo.KX, b.h);
-      if (!o.print && kmR > 3) {
-        g.globalAlpha = 0.35;
-        g.drawImage(relief.img, wx(b.lo0), wz(b.la1), b.w * geo.KX, b.h);
-      }
       g.restore();
     }
     if (L.contours && relief && TS.style !== 'paper' && TS.style !== 'tanaka') {
@@ -478,7 +531,7 @@ export function createInspector(app) {
     if (sel) {
       const p = fp(sel.lay, sel.id);
       if (p) {
-        g.fillStyle = 'rgba(180,67,42,.13)';
+        g.fillStyle = 'rgba(191,74,38,.13)';
         g.fill(p, 'evenodd');
       }
     }
@@ -497,14 +550,14 @@ export function createInspector(app) {
       for (const id of region.ids) {
         const p = fp(0, id);
         if (p) {
-          g.fillStyle = region.fill || 'rgba(180,67,42,.14)';
+          g.fillStyle = region.fill || 'rgba(191,74,38,.14)';
           g.fill(p, 'evenodd');
         }
       }
       if (region.rings) {
         region.p ??= pathOf(region.rings, false);
         line(region.p, 5, 'rgba(255,255,255,.85)');
-        line(region.p, 2.6, region.color || '#b4432a');
+        line(region.p, 2.6, region.color || '#bf4a26');
       }
     }
     // a coloured map by district or state (census numbers), with thin white lines between the areas
@@ -533,14 +586,14 @@ export function createInspector(app) {
       for (const [lay, id] of marks.fill) {
         const p = fp(lay, id);
         if (p) {
-          g.fillStyle = 'rgba(180,67,42,.16)';
+          g.fillStyle = 'rgba(191,74,38,.16)';
           g.fill(p, 'evenodd');
         }
       }
     if (hover && !o.print && (!sel || hover.id !== sel.id || hover.lay !== sel.lay)) {
       const p = fp(hover.lay, hover.id);
       if (p) {
-        g.fillStyle = 'rgba(43,38,32,.05)';
+        g.fillStyle = 'rgba(37,33,28,.05)';
         g.fill(p, 'evenodd');
       }
     }
@@ -555,17 +608,26 @@ export function createInspector(app) {
     if (INF && L.lakes)
       for (const k of INF.lakes) {
         if ((IV.kmPx > 3 && k.sr > 6) || !IV.vis(k.bb)) continue;
-        g.fillStyle = '#c4dbea';
+        g.fillStyle = '#cfe2ea';
         g.fill(k.p, 'evenodd');
         line(k.p, 0.6, WATER);
       }
     if (L.rivers) {
+      // full strength inside India, faint beyond it, so the eye stays on the subject
+      const flow = () =>
+        P.rivers.forEach((p, i) => {
+          const r = i + 1;
+          if (r > 6 && kmPx > 4) return;
+          line(p, Math.max(0.45, 2.4 - r * 0.24), WATER);
+        });
       const kmPx = 111 / T.k;
-      P.rivers.forEach((p, i) => {
-        const r = i + 1;
-        if (r > 6 && kmPx > 4) return;
-        line(p, Math.max(0.45, 2.4 - r * 0.24), WATER);
-      });
+      g.globalAlpha = 0.34;
+      flow();
+      g.globalAlpha = 1;
+      g.save();
+      g.clip(P.border, 'evenodd');
+      flow();
+      g.restore();
     }
     if (INF && L.rail && IV.kmPx < 3)
       for (const r of INF.rail) {
@@ -580,11 +642,11 @@ export function createInspector(app) {
           if (!show || !IV.vis(r.bb)) continue;
           const w = r.ex ? 1.9 : r.sr <= 5 ? 1.4 : 0.95;
           if (pass === 0) {
-            if (!o.fast) line(r.p, w + 1.6, 'rgba(255,253,248,.85)');
+            if (!o.fast) line(r.p, w + 1.6, 'rgba(255,255,255,.85)');
           }
           else line(r.p, w, r.ex ? '#c8743c' : '#c9a06a');
         }
-    if (L.compare) line(P.land, 1.1, '#2f7fb5', [5, 4]);
+    if (L.compare) line(P.land, 1.1, '#2f78a8', [5, 4]);
     if (L.districts && P.districts) line(P.districts, 0.55, 'rgba(120,100,78,.75)');
     else if (!shade && !marks?.choro && autoD(T)) line(P.districts, 0.5, `rgba(120,100,78,${Math.min(0.6, (1.4 - 111 / T.k) * 1.2 + 0.15)})`);
     if (!dt && !dLoading && 111 / T.k < 1.7 && !o.print) {
@@ -592,20 +654,25 @@ export function createInspector(app) {
       Promise.all([districts(), sr.load(1)]).then(draw);
     }
     if (L.states) {
-      line(P.states, 2.6, 'rgba(248,244,234,.85)');
-      line(P.states, 1.1, '#5b4a3a', [6, 2.5, 1.2, 2.5]);
+      if (!o.print && 111 / T.k > 3) {
+        line(P.states, 2, 'rgba(251,248,242,.7)');
+        line(P.states, 0.9, shade || marks?.choro ? '#ffffff' : 'rgba(91,74,58,.75)');
+      } else {
+        line(P.states, 2.6, 'rgba(251,248,242,.85)');
+        line(P.states, 1.1, '#5b4a3a', [6, 2.5, 1.2, 2.5]);
+      }
     }
     if (intro && !o.print) {
       const q = ease(Math.min(1, (now() - intro) / 1600));
       intro = q >= 1 ? null : intro;
       BL ??= lenOf(Gm.border);
-      g.lineWidth = 1.8 / T.k;
+      g.lineWidth = (111 / T.k < 3 ? 1.8 : 111 / T.k > 5.5 ? 1 : 1.3) / T.k;
       g.strokeStyle = INK;
       g.setLineDash([BL * q, BL + 1]);
       g.stroke(P.border);
       g.setLineDash([]);
       if (intro) requestAnimationFrame(draw);
-    } else line(P.border, 1.8, INK);
+    } else line(P.border, o.print || 111 / T.k < 3 ? 1.8 : 111 / T.k > 5.5 ? 1 : 1.3, INK);
     if (L.flow && L.rivers && !o.print) flowDots(g, T);
     if (L.defacto) {
       line(P.defacto, 3.2, 'rgba(247,243,232,.9)');
@@ -619,7 +686,7 @@ export function createInspector(app) {
       const p = fp(sel.lay, sel.id);
       if (p) {
         line(p, 4.4, 'rgba(255,255,255,.85)');
-        line(p, 2.2, '#b4432a');
+        line(p, 2.2, '#bf4a26');
       }
     }
     if (marks) drawMarks(g, line, T);
@@ -641,8 +708,8 @@ export function createInspector(app) {
         g.stroke();
       }
     }
-    // outside the data's extent is paper; printed maps get a neat line round the edge
-    {
+    // printed maps: outside the data's extent is paper, with a neat line round the edge (on screen, the region runs on)
+    if (o.print || !world) {
       const x0 = T.x + T.k * wx(BOX[0]),
         x1 = T.x + T.k * wx(BOX[1]),
         y0 = T.y + T.k * wz(BOX[3]),
@@ -663,7 +730,7 @@ export function createInspector(app) {
       } else {
         // on screen: no frame, the neighbouring land fades into the paper at the edges
         const f = Math.min(90, Math.max(24, T.k * 1.4)),
-          rgb = '241,236,226',
+          rgb = '250,247,242',
           edge = (ax, ay, bx, by, x, y, w, h) => {
             const gr = g.createLinearGradient(ax, ay, bx, by);
             gr.addColorStop(0, `rgba(${rgb},1)`);
@@ -693,7 +760,7 @@ export function createInspector(app) {
         g.lineTo(x, y - hh);
         g.lineTo(x + w, y);
         g.closePath();
-        g.fillStyle = 'rgba(180,67,42,.55)';
+        g.fillStyle = 'rgba(191,74,38,.55)';
         g.fill();
         g.lineWidth = 0.8;
         g.strokeStyle = '#7a2a17';
@@ -708,9 +775,9 @@ export function createInspector(app) {
       v.addPath(sp);
       g.save();
       g.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
-      g.fillStyle = 'rgba(241,236,226,.86)';
+      g.fillStyle = 'rgba(250,247,242,.86)';
       g.fill(v, 'evenodd');
-      g.shadowColor = 'rgba(43,38,32,.35)';
+      g.shadowColor = 'rgba(37,33,28,.35)';
       g.shadowBlur = 18 * o.s;
       g.shadowOffsetX = 3 * o.s;
       g.shadowOffsetY = 5 * o.s;
@@ -732,9 +799,9 @@ export function createInspector(app) {
       v.addPath(sp);
       g.save();
       g.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
-      g.fillStyle = `rgba(241,236,226,${(0.5 * e).toFixed(3)})`;
+      g.fillStyle = `rgba(250,247,242,${(0.5 * e).toFixed(3)})`;
       g.fill(v, 'evenodd');
-      g.shadowColor = `rgba(43,38,32,${(0.32 * e).toFixed(3)})`;
+      g.shadowColor = `rgba(37,33,28,${(0.32 * e).toFixed(3)})`;
       g.shadowBlur = 22 * o.s * e;
       g.shadowOffsetX = 3 * o.s * e;
       g.shadowOffsetY = 8 * o.s * e;
@@ -745,7 +812,7 @@ export function createInspector(app) {
       g.shadowColor = 'transparent';
       g.translate(-0.7 / T.k, -0.7 / T.k);
       g.lineWidth = 1 / T.k;
-      g.strokeStyle = `rgba(255,253,248,${(0.75 * e).toFixed(3)})`;
+      g.strokeStyle = `rgba(255,255,255,${(0.75 * e).toFixed(3)})`;
       g.stroke(sp);
       g.restore();
       if (k < 1) requestAnimationFrame(draw);
@@ -763,13 +830,13 @@ export function createInspector(app) {
         g.lineTo(x + 6, y + 4);
         g.lineTo(x - 6, y + 4);
         g.closePath();
-        g.fillStyle = '#2b2620';
+        g.fillStyle = '#25211c';
         g.fill();
         g.lineWidth = 1.5;
         g.strokeStyle = '#fff';
         g.stroke();
         g.font = 'italic 600 12.5px "EB Garamond",Georgia,serif';
-        tag(g, T, lo, la, `${n} ${h.toLocaleString('en-IN')} m`, '#2b2620', boxes);
+        tag(g, T, lo, la, `${n} ${h.toLocaleString('en-IN')} m`, '#25211c', boxes);
       }
     }
     g.setTransform(o.s, 0, 0, o.s, 0, 0);
@@ -781,11 +848,11 @@ export function createInspector(app) {
     if (lasso?.pts.length > 1 && !o.print) {
       g.beginPath();
       lasso.pts.forEach(([lo, la], i) => (i ? g.lineTo : g.moveTo).call(g, T.x + T.k * wx(lo), T.y + T.k * wz(la)));
-      g.fillStyle = 'rgba(180,67,42,.12)';
+      g.fillStyle = 'rgba(191,74,38,.12)';
       g.fill();
       g.lineWidth = 2.4;
       g.setLineDash([6, 4]);
-      g.strokeStyle = '#b4432a';
+      g.strokeStyle = '#bf4a26';
       g.stroke();
       g.setLineDash([]);
     }
@@ -800,7 +867,7 @@ export function createInspector(app) {
   const ANCHOR = new Path2D('M0,-5.5 a1.6,1.6 0 1,0 0.01,0 M0,-3.9 L0,5 M-3,-1.6 L3,-1.6 M-4.6,1.8 Q-4,5 0,5.4 Q4,5 4.6,1.8');
   const townNames = new Set(X.towns.map(t => t[0]));
   function portMarks(g, T, IV) {
-    if (!INF?.ports || !L.ports || IV.kmPx > 4.5) return;
+    if (!INF?.ports || !L.ports || IV.kmPx > 3) return;
     g.font = '600 11.5px Inter,system-ui,sans-serif';
     spaced(g, '0px');
     g.textBaseline = 'middle';
@@ -825,7 +892,7 @@ export function createInspector(app) {
       g.restore();
       if (((p.big && IV.kmPx < 2.6) || IV.kmPx < 1.5) && !townNames.has(p.n)) {
         g.lineWidth = 3;
-        g.strokeStyle = 'rgba(248,244,234,.92)';
+        g.strokeStyle = 'rgba(251,248,242,.92)';
         g.strokeText(p.n, x + 11, y);
         g.fillStyle = '#1d4e89';
         g.fillText(p.n, x + 11, y);
@@ -842,18 +909,18 @@ export function createInspector(app) {
         g.translate(x, y);
         g.beginPath();
         g.arc(0, 0, 8.5, 0, 7);
-        g.fillStyle = '#2b2620';
+        g.fillStyle = '#25211c';
         g.fill();
         g.scale(0.95, 0.95);
-        g.fillStyle = '#fffdf8';
+        g.fillStyle = '#ffffff';
         g.fill(PLANE);
         g.restore();
         if (IV.kmPx < 1.2 && a.iata) {
           g.font = '600 11px Inter,system-ui,sans-serif';
           g.lineWidth = 3;
-          g.strokeStyle = 'rgba(255,253,248,.9)';
+          g.strokeStyle = 'rgba(255,255,255,.9)';
           g.strokeText(a.iata, x + 11, y + 4);
-          g.fillStyle = '#2b2620';
+          g.fillStyle = '#25211c';
           g.fillText(a.iata, x + 11, y + 4);
         }
       }
@@ -864,9 +931,9 @@ export function createInspector(app) {
         g.font = 'italic 400 12px "EB Garamond",Georgia,serif';
         g.textAlign = 'center';
         g.lineWidth = 3;
-        g.strokeStyle = 'rgba(255,253,248,.85)';
+        g.strokeStyle = 'rgba(255,255,255,.85)';
         g.strokeText(k.n, x, y);
-        g.fillStyle = '#3f6f94';
+        g.fillStyle = '#2b6088';
         g.fillText(k.n, x, y);
         g.textAlign = 'start';
       }
@@ -929,14 +996,14 @@ export function createInspector(app) {
       for (const l of marks.lines) {
         const p = l.p || (l.p = pathOf(l.rings, false));
         grow(l, p, 5.5, 'rgba(255,255,255,.9)');
-        grow(l, p, 3, l.color || '#b4432a');
+        grow(l, p, 3, l.color || '#bf4a26');
       }
     if (pr < 1) requestAnimationFrame(draw);
     if (marks.pts)
       for (const [lo, la] of marks.pts) {
         g.beginPath();
         g.arc(wx(lo), wz(la), 5 / T.k, 0, 7);
-        g.fillStyle = '#b4432a';
+        g.fillStyle = '#bf4a26';
         g.fill();
         g.lineWidth = 2 / T.k;
         g.strokeStyle = '#fff';
@@ -947,7 +1014,7 @@ export function createInspector(app) {
       for (const d of marks.dots) {
         g.beginPath();
         g.arc(wx(d.lo), wz(d.la), (d.r || 7) / T.k, 0, 7);
-        g.fillStyle = d.color || '#b4432a';
+        g.fillStyle = d.color || '#bf4a26';
         g.fill();
         g.lineWidth = (d.r ? 1.5 : 2.5) / T.k;
         g.strokeStyle = '#fff';
@@ -1071,7 +1138,7 @@ export function createInspector(app) {
       kmPx = 111 / T.k,
       sc = o.labelScale || 1;
     const fits = b => !taken.some(q => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]);
-    const put = (txt, lo, la, font, color, halo = 'rgba(248,244,234,.92)', ls = '0px', alpha = 1) => {
+    const put = (txt, lo, la, font, color, halo = 'rgba(251,248,242,.92)', ls = '0px', alpha = 1) => {
       if (alpha <= 0.02) return;
       const x = T.x + T.k * wx(lo),
         y = T.y + T.k * wz(la);
@@ -1099,7 +1166,7 @@ export function createInspector(app) {
     const f = (w, s, fam = '"EB Garamond",Georgia,serif', st = '') => `${st}${w} ${Math.round(s * sc)}px ${fam}`,
       fade = lim => (o.print ? (kmPx < lim ? 1 : 0) : Math.max(0, Math.min(1, (lim - kmPx) / (lim * 0.25))));
     for (const [n, lo, la, , kind] of cfg.labels)
-      if (kind === 2) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#3f6f94', null, '.18em');
+      if (kind === 2 && !(n === 'Andaman & Nicobar Islands' || (kmPx < 3 && n === 'Lakshadweep'))) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#2b6088', null, '.18em');
     // towns in three tiers (placed before state names, so a big city's name wins over its state's): the biggest cities first, then million-plus cities and capitals, then the rest
     if (kmPx < 3.6)
       for (const tw of [...X.towns].sort((a, b) => b[3] - a[3])) {
@@ -1124,10 +1191,12 @@ export function createInspector(app) {
     const TINY = ['Chandigarh', 'Delhi', 'Puducherry', 'Lakshadweep', 'Dadra and Nagar Haveli and Daman and Diu'],
       SHORT = { 'Dadra and Nagar Haveli and Daman and Diu': 'DNH & DD', 'Andaman & Nicobar': 'A & N Islands', 'Jammu & Kashmir': 'J & K' };
     if (kmPx > 0.5)
-      X.statePts.forEach((p, k) => {
+      // the largest states are named first, so a small neighbour never pushes a big one off the map
+      (stOrder ??= X.statePts.map((_, k) => k).sort((a, b) => d3.geoArea(feat[0].get(b + 1) || { type: 'Point', coordinates: [0, 0] }) - d3.geoArea(feat[0].get(a + 1) || { type: 'Point', coordinates: [0, 0] }))).forEach(k => {
+        const p = X.statePts[k];
         if (!p) return;
         const n = D.names[k],
-          big = kmPx > 4.5;
+          big = kmPx > 3;
         if (big && TINY.includes(n) && !o.print) return;
         put(
           ((kmPx > 2.5 && SHORT[n]) || n).toUpperCase(),
@@ -1140,6 +1209,7 @@ export function createInspector(app) {
         );
       });
     for (const [n, lo, la, , kind] of cfg.labels) if (kind === 1) put(n.toUpperCase(), lo, la, f(500, 11.5), '#8a6a48', undefined, '.22em');
+    if (world && !o.print) for (const [n, lo, la] of NEARBY) put(n, lo, la, `500 ${kmPx > 6 ? 9.5 : 11}px Inter, system-ui, sans-serif`, '#8d857a', null, '.14em');
     if (L.rivers && !o.fast) riverNames(g, T, W, H, taken, sc);
     if (dt && ((kmPx < 3 && L.districts) || (!L.districts && kmPx < 0.9 && !shade)))
       for (const d of X.districts)
@@ -1149,6 +1219,7 @@ export function createInspector(app) {
   function riverNames(g, T, W, H, taken, sc) {
     const kmPx = 111 / T.k,
       seen = new Set();
+    if (kmPx > 3) return; // names need room: they start once a region fills the screen
     for (const r of rivers) {
       if (!r.n || seen.has(r.n) || r.r > (kmPx > 4 ? 2 : kmPx > 1.5 ? 4 : 7)) continue;
       const s = r.p
@@ -1194,7 +1265,7 @@ export function createInspector(app) {
         g.translate(x, y);
         g.rotate(a);
         g.lineWidth = 3;
-        g.strokeStyle = 'rgba(248,244,234,.9)';
+        g.strokeStyle = 'rgba(251,248,242,.9)';
         g.strokeText(ch, -w / 2, -5);
         g.fillStyle = '#2f6a96';
         g.fillText(ch, -w / 2, -5);
@@ -1212,6 +1283,7 @@ export function createInspector(app) {
     (time ? d3.select(cv).transition().duration(time) : d3.select(cv)).call(zoom.transform, T);
   }
   // fit a box into the part of the map that is not covered: below the top bar, and beside (or above) the card when it is open
+  let lastFit = null;
   function fitBounds(lo0, la0, lo1, la1, pad = 0.18, time = 700, align = 'middle') {
     const W = cv.width / dpr,
       H = cv.height / dpr,
@@ -1233,6 +1305,8 @@ export function createInspector(app) {
         else right = Math.max(right, s.right - r.left + 8);
       } else bottom = Math.max(bottom, s.bottom - r.top);
     }
+    const tabs = $('tabBar');
+    if (tabs?.offsetHeight) bottom = Math.max(bottom, s.bottom - tabs.getBoundingClientRect().top);
     const w = W - left - right,
       h = H - top - bottom,
       k = Math.min(w / ((x1 - x0) * (1 + pad * 2) || 1), h / ((z1 - z0) * (1 + pad * 2) || 1), 4000);
@@ -1242,6 +1316,7 @@ export function createInspector(app) {
         align === 'top' ? top + 12 - k * z0 + k * (z1 - z0) * pad : top + h / 2 - (k * (z0 + z1)) / 2,
       )
       .scale(k);
+    lastFit = T;
     if (time) d3.select(cv).transition().duration(time).call(zoom.transform, T);
     else d3.select(cv).call(zoom.transform, T);
   }
@@ -1260,10 +1335,16 @@ export function createInspector(app) {
       requestAnimationFrame(paint);
     }
   };
-  let settle = 0;
+  let settle = 0,
+    held = false; // while the style previews borrow the terrain, the live map keeps its last picture
+  const hold = on => {
+    held = on;
+    if (!on) draw();
+  };
   function paint() {
     queued = false;
     if (!open) return;
+    if (held) return;
     const fast = now() - lastZoom < 140;
     render(ctx, t, cv.width / dpr, cv.height / dpr, { s: dpr, fast });
     scale();
@@ -1299,7 +1380,7 @@ export function createInspector(app) {
       T = { k, x: Wl / 2 - k * wx((b[0] + b[2]) / 2), y: Hl / 2 - k * wz((b[1] + b[3]) / 2) };
     g.setTransform(2, 0, 0, 2, 0, 0);
     g.clearRect(0, 0, Wl, Hl);
-    g.fillStyle = 'rgba(255,253,248,.94)';
+    g.fillStyle = 'rgba(255,255,255,.94)';
     g.fillRect(0, 0, Wl, Hl);
     g.setTransform(2 * T.k, 0, 0, 2 * T.k, 2 * T.x, 2 * T.y);
     g.fillStyle = '#e8dfcd';
@@ -1319,10 +1400,10 @@ export function createInspector(app) {
       cy = (y0 + y1) / 2,
       mw = Math.max(x1 - x0, 3 / T.k),
       mh = Math.max(y1 - y0, 3 / T.k);
-    g.fillStyle = 'rgba(180,67,42,.18)';
+    g.fillStyle = 'rgba(191,74,38,.18)';
     g.fillRect(cx - mw / 2, cy - mh / 2, mw, mh);
     g.lineWidth = 1.6 / T.k;
-    g.strokeStyle = '#b4432a';
+    g.strokeStyle = '#bf4a26';
     g.strokeRect(cx - mw / 2, cy - mh / 2, mw, mh);
   }
 
@@ -1545,7 +1626,7 @@ export function createInspector(app) {
       return;
     }
     const p = pick(e);
-    if (app.regions?.mapClick?.(p) || app.play?.mapClick?.(p) || app.vfacts?.mapClick?.(p)) return;
+    if (app.regions?.mapClick?.(p) || app.vfacts?.mapClick?.(p)) return;
     if (measure) {
       if (!measure.a || measure.b) Object.assign(measure, { a: [p.lo, p.la], b: null, cur: null });
       else {
@@ -1818,7 +1899,7 @@ export function createInspector(app) {
     }
     if (INF && L.lakes) {
       const d = INF.lakes.filter(k => !(IVs.kmPx > 3 && k.sr > 6) && IVs.vis(k.bb)).map(k => pg(k.rings)).join('');
-      if (d) o.push(`<path d="${d}" fill="#c4dbea" stroke="${WATER}" stroke-width=".6" fill-rule="evenodd"/>`);
+      if (d) o.push(`<path d="${d}" fill="#cfe2ea" stroke="${WATER}" stroke-width=".6" fill-rule="evenodd"/>`);
     }
     if (L.rivers)
       [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(r =>
@@ -1842,9 +1923,9 @@ export function createInspector(app) {
         [major, 1.4, '#c9a06a'],
         [ex, 1.9, '#c8743c'],
       ])
-        if (d) o.push(`<path d="${d}" fill="none" stroke="#fffdf8" stroke-opacity=".85" stroke-width="${w + 1.6}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
+        if (d) o.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="${w + 1.6}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
     }
-    if (L.compare) o.push(`<path d="${mp(Gm.land)}" fill="none" stroke="#2f7fb5" stroke-width="1.1" stroke-dasharray="5 4"/>`);
+    if (L.compare) o.push(`<path d="${mp(Gm.land)}" fill="none" stroke="#2f78a8" stroke-width="1.1" stroke-dasharray="5 4"/>`);
     if (L.districts && Gm.districts)
       o.push(`<path d="${ml(Gm.districts)}" fill="none" stroke="#78644e" stroke-opacity=".75" stroke-width=".55"/>`);
     if (L.states)
@@ -1854,7 +1935,7 @@ export function createInspector(app) {
     o.push(`<path d="${mp(Gm.border)}" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`);
     if (so.focus) {
       const fg = feat[0].get(so.focus);
-      if (fg) o.push(`<path d="${mp(polys(fg.geometry))}" fill="none" stroke="#b4432a" stroke-width="2.4" stroke-linejoin="round"/>`);
+      if (fg) o.push(`<path d="${mp(polys(fg.geometry))}" fill="none" stroke="#bf4a26" stroke-width="2.4" stroke-linejoin="round"/>`);
     }
     if (L.defacto) o.push(`<path d="${ml(Gm.defacto)}" fill="none" stroke="#9a2e18" stroke-width="1.6" stroke-dasharray="7 5"/>`);
     {
@@ -1888,9 +1969,9 @@ export function createInspector(app) {
         return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" ${style}>${esc(s)}</text>`;
       };
     const serif = 'font-family="EB Garamond,Georgia,serif"',
-      halo = so.pdf ? '' : 'paint-order="stroke" stroke="#f8f4ea" stroke-width="3" stroke-linejoin="round"';
+      halo = so.pdf ? '' : 'paint-order="stroke" stroke="#fbf8f2" stroke-width="3" stroke-linejoin="round"';
     for (const [n, lo, la, , k] of cfg.labels)
-      if (k === 2) o.push(tx(n, lo, la, `${serif} font-style="italic" font-size="${extra ? 26 : 19}" letter-spacing="3" fill="#3f6f94"`));
+      if (k === 2) o.push(tx(n, lo, la, `${serif} font-style="italic" font-size="${extra ? 26 : 19}" letter-spacing="3" fill="#2b6088"`));
     X.statePts.forEach(
       (p, k) =>
         p &&
@@ -1909,9 +1990,9 @@ export function createInspector(app) {
       for (const a of INF.airports) {
         if ((IVs.kmPx > 1.2 && !/major/.test(a.type)) || IVs.kmPx > 2.5 || !IVs.vis([a.lo, a.la, a.lo, a.la])) continue;
         const [x, y] = P2(a.lo, a.la);
-        o.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#2b2620" stroke="#fff" stroke-width="1.4"/>${a.iata ? `<text x="${(x + 8).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="600" fill="#2b2620" ${halo}>${esc(a.iata)}</text>` : ''}`);
+        o.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#25211c" stroke="#fff" stroke-width="1.4"/>${a.iata ? `<text x="${(x + 8).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="600" fill="#25211c" ${halo}>${esc(a.iata)}</text>` : ''}`);
       }
-    if (INF?.ports && L.ports && IVs.kmPx < 4.5)
+    if (INF?.ports && L.ports && IVs.kmPx < 3)
       for (const q of INF.ports) {
         if ((!q.big && IVs.kmPx > 2) || !IVs.vis([q.lo, q.la, q.lo, q.la])) continue;
         const [x, y] = P2(q.lo, q.la);
@@ -1935,9 +2016,12 @@ export function createInspector(app) {
 
   // ---- start: fit all of India in the free part of the screen, then draw relief and contours
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  let homeT = null; // the last whole-country view, to know whether the map has been moved since
   function home(time = 700) {
-    fitBounds(68, 6.5, 97.5, 37.2, 0.04, time, innerWidth < 700 ? 'top' : 'middle');
+    fitBounds(68, 6.5, 97.5, 37.2, 0.04, time, 'middle');
+    homeT = lastFit;
   }
+  const atHome = () => homeT && !sel && Math.abs(t.k - homeT.k) < homeT.k * 0.02 && Math.hypot(t.x - homeT.x, t.y - homeT.y) < 6;
   async function show() {
     if (open) return;
     size();
@@ -1952,6 +2036,7 @@ export function createInspector(app) {
     await wait(20);
     root.classList.add('on');
     if (L.relief || L.contours) ensureRelief();
+    (window.requestIdleCallback || setTimeout)(loadWorld, { timeout: 900 });
   }
   const close = async () => {};
   const KEY0 = $('ikey')?.innerHTML || '';
@@ -2089,6 +2174,8 @@ export function createInspector(app) {
     shade: () => shade,
     toLL: (x, y) => toLL(x, y),
     llAt: (x, y, T) => toLL(x, y, T),
+    hold,
+    atHome,
     lasso: done => startLasso(done),
     cancelLasso: () => lasso && endLasso(null),
     drawing: () => !!lasso,

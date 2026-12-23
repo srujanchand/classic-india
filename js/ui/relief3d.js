@@ -4,6 +4,7 @@
 // golden-hour light with soft valley shading, fly-through tours, rising water, two states side by side at one scale,
 // and saving as PNG, transparent PNG, a poster or a 10-second turntable video.
 import { fmt, esc } from '../core/stats.js';
+import { rampFor } from '../core/palette.js';
 
 export function createRelief(app) {
   const d3 = window.d3,
@@ -25,7 +26,7 @@ export function createRelief(app) {
     [5000, '#d8d2ca'],
     [5800, '#f7f5f1'],
   ];
-  const BG = { white: ['#ffffff', 0.26], paper: ['#f1ece2', 0.3], blue: ['#2e6aa6', 0.45], navy: ['#173e6b', 0.5] };
+  const BG = { white: ['#ffffff', 0.26], paper: ['#faf7f2', 0.3], blue: ['#2e6aa6', 0.45], navy: ['#173e6b', 0.5] };
   const STY = { real: 'Realistic', spectral: 'Spectral', strata: 'Terraced', data: 'Data' };
   // Terraced looks. The style keeps its old key ('strata') so saved links still work.
   const LOOKS = { colour: 'Colours', clay: 'Clay', paper: 'Paper', wood: 'Wood' };
@@ -50,7 +51,6 @@ export function createRelief(app) {
     tap: ['Homes with tap water (%)', r => r.tap],
     phone: ['Homes with a phone (%)', r => r.phone],
   };
-  const BLUES = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89'];
   // Published summit heights (rounded); shown when they fall inside the area
   const PEAKS = [
     ['Kangchenjunga', 88.147, 27.703, 8586],
@@ -692,7 +692,7 @@ export function createRelief(app) {
           .sort((a, b) => a - b);
       dataR = [d3.quantile(vals, 0.02), d3.quantile(vals, 0.98)];
       const sc = d3.scaleLinear(dataR, [0, 1]).clamp(true),
-        rp = d3.piecewise(d3.interpolateRgb, BLUES);
+        rp = d3.piecewise(d3.interpolateRgb, rampFor(o.data));
       dataF = (lon, lat) => {
         const r = C.d.get(app.sr.idAt(1, lon, lat));
         const v = r && f(r);
@@ -974,13 +974,13 @@ export function createRelief(app) {
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#b4552f', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
+      sliceM = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#bf4a26', roughness: 0.92, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
       scene.add(sliceM);
       const segs = [];
       for (let k = 0; k + 5 < line.length; k += 3) if (Number.isFinite(line[k]) && Number.isFinite(line[k + 3])) segs.push(...line.slice(k, k + 6));
       const lg = new T.BufferGeometry();
       lg.setAttribute('position', new T.Float32BufferAttribute(segs, 3));
-      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#2b2620' }));
+      sliceL = new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#25211c' }));
       scene.add(sliceL);
     }
     profile(prof, la);
@@ -1005,8 +1005,8 @@ export function createRelief(app) {
         .y1(p => y(p[1])),
       top = ins.reduce((b, p) => (p[1] > b[1] ? p : b), ins[0] || [0, 0, 0]);
     $('rlProfT').textContent = `Slice at ${la.toFixed(2)}° N, west to east`;
-    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#b4552f" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#2b2620" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#6e665a">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#6e665a">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#6e665a">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#6e665a">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
-      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#2b2620"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#2b2620">${fmt(Math.round(top[1]))} m</text>` : ''
+    $('rlProfS').innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Height along the slice: highest ${fmt(Math.round(top[1]))} metres, ${fmt(Math.round(top[0]))} km from the west edge."><line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#cfc6b4"/><path d="${area(prof)}" fill="#bf4a26" fill-opacity=".85"/><path d="${area.lineY1()(prof)}" fill="none" stroke="#25211c" stroke-width="1.4"/><text x="${m.l - 6}" y="${y(mx) + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">${fmt(Math.round(mx / 10) * 10)} m</text><text x="${m.l - 6}" y="${h - m.b + 4}" text-anchor="end" font-size="10.5" fill="#6a635a">0 m</text><text x="${m.l}" y="${h - 6}" font-size="10.5" fill="#6a635a">west</text><text x="${w - m.r}" y="${h - 6}" text-anchor="end" font-size="10.5" fill="#6a635a">east · ${fmt(Math.round(prof[prof.length - 1][0]))} km</text>${
+      ins.length ? `<circle cx="${x(top[0])}" cy="${y(top[1])}" r="3.5" fill="#25211c"/><text x="${Math.min(w - 60, x(top[0]) + 6)}" y="${y(top[1]) - 4}" font-size="11" font-weight="600" fill="#25211c">${fmt(Math.round(top[1]))} m</text>` : ''
     }</svg>`;
   }
   const vec = () => new T.Vector3();
@@ -1598,7 +1598,7 @@ export function createRelief(app) {
       title = 'Height',
       note = '';
     if (o.style === 'data') {
-      stops = BLUES;
+      stops = rampFor(o.data);
       title = DATA[o.data][0];
       a = Math.round(dataR[0]);
       b = Math.round(dataR[1]);
@@ -1902,8 +1902,8 @@ export function createRelief(app) {
       const g = c.getContext('2d'),
         [bg] = BG[o.bg],
         dark = o.bg === 'navy' || o.bg === 'blue',
-        ink = dark ? '#f6f1e7' : '#2b2620',
-        mute = dark ? 'rgba(246,241,231,.75)' : '#6b6153';
+        ink = dark ? '#f6f1e7' : '#25211c',
+        mute = dark ? 'rgba(246,241,231,.75)' : '#6a635a';
       g.fillStyle = bg;
       g.fillRect(0, 0, W, H);
       g.drawImage(map, 0, top);

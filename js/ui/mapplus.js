@@ -7,6 +7,7 @@
 import { fmt, esc } from '../core/stats.js';
 import { niceScale, legendItems } from './matrix.js';
 import { DIMS } from './citylens.js';
+import { rampFor } from '../core/palette.js';
 
 export function createMapPlus(app) {
   const d3 = window.d3,
@@ -123,7 +124,7 @@ export function createMapPlus(app) {
     card0.innerHTML = `<p class="shbusy" role="status"><span class="spin" aria-hidden="true"></span>Shading ${byKey[k][3] === 'e' ? 'states' : 'districts'} by ${esc(byKey[k][2].toLowerCase())}…</p>`;
     document.body.classList.add('shaded');
     const r = await valuesFor(k),
-      scale = niceScale([...r.out.values()]);
+      scale = niceScale([...r.out.values()], rampFor(k));
     cur = { k, ...r, scale, find: finding(r, k) };
     I.setShade({ vals: [...r.out].map(([id, v]) => [id, scale(v)]), raw: r.out, f: r.f, label: byKey[k][2], lay: r.lay ?? 1 });
     card();
@@ -241,19 +242,19 @@ export function createMapPlus(app) {
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
     g.scale(s, s);
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, W, H + head + foot);
     const selN = I.selected?.()?.id ? I.feat[I.selected().lay]?.get(I.selected().id)?.properties.n : '';
     const title = cur ? `${cur.label}, by ${cur.lay === 0 ? 'state' : 'district'}` : selN || 'India',
       sub = cur ? cur.find : `${[...document.querySelectorAll('#ikey span')].map(x => x.textContent.trim()).filter(Boolean).slice(0, 9).join(' · ')}`;
-    g.fillStyle = '#a8442a';
+    g.fillStyle = '#bf4a26';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA', 24, 32);
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.font = `600 ${W < 600 ? 24 : 32}px ${serif}`;
     g.fillText(title, 24, 72, W - 130);
     g.font = `15px ${sans}`;
-    g.fillStyle = '#4a443b';
+    g.fillStyle = '#46403a';
     g.fillText(sub, 24, 102, W - 130);
     g.drawImage(map, 0, head, W, H);
     // signature: a small India in the header, with the saved view outlined on it
@@ -283,7 +284,7 @@ export function createMapPlus(app) {
           w = Math.max(4, p1[0] - p0[0]),
           h = Math.max(4, p1[1] - p0[1]);
         g.lineWidth = 1.6;
-        g.strokeStyle = '#b4552f';
+        g.strokeStyle = '#bf4a26';
         g.strokeRect(p0[0], p0[1], w, h);
       }
     }
@@ -292,9 +293,9 @@ export function createMapPlus(app) {
       nk = niceKm(kmPx),
       bw = nk / kmPx,
       by = head + H - 22;
-    g.fillStyle = 'rgba(255,253,248,.9)';
+    g.fillStyle = 'rgba(255,255,255,.9)';
     g.fillRect(16, by - 22, bw + 80, 32);
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.fillRect(24, by - 4, bw, 4);
     g.font = `600 12px ${sans}`;
     g.fillText(`${fmt(nk)} km`, 30 + bw, by + 1);
@@ -315,18 +316,18 @@ export function createMapPlus(app) {
       items.forEach(([col, t], j) => {
         g.fillStyle = col;
         g.fillRect(24 + j * lw, y, lw - 4, 12);
-        g.fillStyle = '#4a443b';
+        g.fillStyle = '#46403a';
         g.font = `12.5px ${sans}`;
         g.fillText(t, 24 + j * lw, y + 30, lw - 6);
       });
       y += 54;
     }
-    g.fillStyle = '#6e665a';
+    g.fillStyle = '#6a635a';
     g.font = `12.5px ${sans}`;
     g.fillText(`Sources: ${cur ? cur.src + '; ' : ''}Survey of India outline; heights, rivers, roads, railways, airports and ports as drawn on the map (Natural Earth and the map’s elevation grid).`, 24, y + 10, W - 230);
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
     g.font = `600 12.5px ${sans}`;
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.fillText(stamp, W - 24 - g.measureText(stamp).width, y + 10);
     c.toBlob(b => b && I.save(b, `${(cur ? 'india-' + cur.k : title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-view.png`), 'image/png');
   }

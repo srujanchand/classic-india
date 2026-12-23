@@ -2,6 +2,7 @@
 // Drawn on a 2D canvas with a painter's sort (far to near), so it stays vector and exports as SVG.
 // Drag to turn and tilt, wheel or pinch to zoom, hover for the value, tap a state to open its card.
 import { fmt, esc } from '../core/stats.js';
+import { RAMPS, rampFor } from '../core/palette.js';
 
 export function createPrisms(app) {
   const d3 = window.d3,
@@ -13,9 +14,9 @@ export function createPrisms(app) {
   const RAD = Math.PI / 180,
     KX = Math.cos(22 * RAD),
     C0 = [82.5, 22];
-  const STOPS = ['#f6e7d4', '#ebc39c', '#d98f62', '#b4552f', '#7a2a17'],
-    STOPS_B = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89'],
-    STOPS_G = ['#e8f1e3', '#bcd8b0', '#86b878', '#4c8f45', '#25602a'];
+  const STOPS = RAMPS.people,
+    STOPS_B = RAMPS.people,
+    STOPS_G = RAMPS.land;
   const ramp = s => d3.piecewise(d3.interpolateRgb, s);
   let cv = null,
     g = null,
@@ -65,12 +66,12 @@ export function createPrisms(app) {
     area: ['Land area (km²)', [0], null, v => fmt(v < 1000 ? Math.round(v) : Math.round(v / 100) * 100), STOPS_G],
     lit: ['Can read and write (%)', [0, 1], r => r && (r.literate / r.pop) * 100, v => v.toFixed(0) + '%', STOPS_B],
     sex: ['Women per 1,000 men', [0, 1], r => r && (r.female / r.male) * 1000, v => String(Math.round(v)), STOPS_B],
-    elec: ['Homes with electric light (%)', [0, 1], r => r?.elec, v => v.toFixed(0) + '%', STOPS_B],
-    toilet: ['Homes with a toilet (%)', [0, 1], r => r?.toilet, v => v.toFixed(0) + '%', STOPS_B],
+    elec: ['Homes with electric light (%)', [0, 1], r => r?.elec, v => v.toFixed(0) + '%', rampFor('elec')],
+    toilet: ['Homes with a toilet (%)', [0, 1], r => r?.toilet, v => v.toFixed(0) + '%', rampFor('toilet')],
     height: ['Average height (m)', [0], null, v => fmt(Math.round(v)) + ' m', STOPS_G],
     peak: ['Highest ground (m, 9 km average)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' m', STOPS_G],
-    abroad: ['Border with other countries (km)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' km', STOPS],
-    coast: ['Coastline (km)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' km', STOPS_B],
+    abroad: ['Border with other countries (km)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' km', rampFor('abroad')],
+    coast: ['Coastline (km)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' km', rampFor('coast')],
   };
   async function compute() {
     const h = Hp(),
@@ -257,7 +258,7 @@ export function createPrisms(app) {
     hits = hit;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, Wd, Hd);
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, Wd, Hd);
     g.lineJoin = 'round';
     for (const [rings, fill, stroke] of out) {
@@ -294,8 +295,8 @@ export function createPrisms(app) {
         b = [x - w / 2, y - 40, w, 32];
       if (boxes.some(q => b[0] < q[0] + q[2] && q[0] < b[0] + b[2] && b[1] < q[1] + q[3] && q[1] < b[1] + b[3])) continue;
       boxes.push(b);
-      g.fillStyle = 'rgba(255,253,248,.92)';
-      g.strokeStyle = 'rgba(43,38,32,.18)';
+      g.fillStyle = 'rgba(255,255,255,.92)';
+      g.strokeStyle = 'rgba(37,33,28,.18)';
       g.lineWidth = 1;
       g.beginPath();
       g.roundRect(...b, 7);
@@ -305,10 +306,10 @@ export function createPrisms(app) {
       g.moveTo(x, y - 8);
       g.lineTo(x, y);
       g.stroke();
-      g.fillStyle = '#6b6153';
+      g.fillStyle = '#6a635a';
       g.font = '600 10.5px Inter,system-ui,sans-serif';
       g.fillText(t1, x, y - 27);
-      g.fillStyle = '#2b2620';
+      g.fillStyle = '#25211c';
       g.font = '700 13px Inter,system-ui,sans-serif';
       g.fillText(t2, x, y - 13);
     }
@@ -594,7 +595,7 @@ export function createPrisms(app) {
         )
         .join('');
     const m = M[metric],
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><rect width="${Wd}" height="${Hd}" fill="#f1ece2"/>${body}<text x="24" y="${Hd - 40}" font-family="EB Garamond,Georgia,serif" font-size="26" font-weight="600" fill="#2b2620">${esc(m[0])}</text><text x="24" y="${Hd - 18}" font-family="Inter,sans-serif" font-size="11" fill="#6b6153">Classic India · ${level ? 'districts' : 'states'} · height and colour show the same number</text></svg>`;
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><rect width="${Wd}" height="${Hd}" fill="#faf7f2"/>${body}<text x="24" y="${Hd - 40}" font-family="EB Garamond,Georgia,serif" font-size="26" font-weight="600" fill="#25211c">${esc(m[0])}</text><text x="24" y="${Hd - 18}" font-family="Inter,sans-serif" font-size="11" fill="#6a635a">Classic India · ${level ? 'districts' : 'states'} · height and colour show the same number</text></svg>`;
     I.save(new Blob([svg], { type: 'image/svg+xml' }), `india-prisms-${metric}.svg`);
   }
 

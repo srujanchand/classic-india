@@ -9,19 +9,20 @@
 import { fmt, esc } from '../core/stats.js';
 import { DIMS, fmtOf } from './citylens.js';
 import { niceScale, legendItems, SETS, SHORT } from './matrix.js';
+import { RAMPS } from '../core/palette.js';
 
 export function createStudio(app) {
   const d3 = window.d3,
     I = app.inspect,
     { X } = app,
     $ = id => document.getElementById(id),
-    BLUE = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89'], // validated sequential ramp
+    BLUE = RAMPS.neutral, // here colour belongs to the two places, so the data itself is neutral
     A_COL = '#8a4f9e',
     B_COL = '#b07408', // the first two validated categorical colours
-    INK = '#2b2620',
-    MUTE = '#6b6153',
-    HAIR = '#e3dccd',
-    SURF = '#fffdf8',
+    INK = '#25211c',
+    MUTE = '#6a635a',
+    HAIR = '#e6e1d8',
+    SURF = '#ffffff',
     MEAS = [
       ['none', 'Just the map'],
       ['lit', 'Reading'],
@@ -1096,7 +1097,7 @@ export function createStudio(app) {
     const g = c.getContext('2d'),
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, Wd, Hc);
     // a title that states the finding, a subtitle with the numbers, the names as the kicker
     if (app.city.ready()) S.conc = S.its.map(it => app.city.concentration(it));
@@ -1117,7 +1118,7 @@ export function createStudio(app) {
     g.fillStyle = INK;
     let y = wrapText(g, title, 48, 108, Wd - 96, 50) + 36;
     g.font = `21px ${sans}`;
-    g.fillStyle = '#4a443b';
+    g.fillStyle = '#46403a';
     y = wrapText(g, sub, 48, y, Wd - 96, 30) + 28;
     if (g0) {
       const svg = spiderSVG(480, 420, true),

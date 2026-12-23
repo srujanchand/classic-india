@@ -71,11 +71,13 @@ export function createStyles(app) {
       b = [68, 6.5, 97.5, 37.2],
       cards = [...grid.querySelectorAll('.stylecard')];
     let i = 0;
+    I.hold(true);
     const one = () => {
       if (i >= cards.length) {
         Object.assign(L, keep.L);
         I.terrain.set(keep.style, keep.az);
         Object.assign(L, keep.L);
+        I.hold(false);
         return;
       }
       const st = STYLES[i],

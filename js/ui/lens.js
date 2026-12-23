@@ -3,6 +3,7 @@
 // rivers that cross the border, people near the land border, a Western Ghats cross-section and an exposure index
 // whose weights you set. Physical geography and public facts only; disputed areas follow the map's own outline.
 import { fmt, esc } from '../core/stats.js';
+import { RAMPS } from '../core/palette.js';
 
 export function createLens(app) {
   const d3 = window.d3,
@@ -24,8 +25,8 @@ export function createLens(app) {
         Math.sin(((b[1] - a[1]) * RAD) / 2) ** 2 + Math.cos(a[1] * RAD) * Math.cos(b[1] * RAD) * Math.sin(((b[0] - a[0]) * RAD) / 2) ** 2;
       return 12742 * Math.asin(Math.sqrt(s));
     };
-  const TERRA = ['#f6e7d4', '#ebc39c', '#d98f62', '#b4552f', '#7a2a17'],
-    BLUE = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89'];
+  const TERRA = RAMPS.risk,
+    BLUE = RAMPS.water;
   const P = {
     delhi: [77.21, 28.61],
     portBlair: [92.73, 11.62],
@@ -323,12 +324,12 @@ export function createLens(app) {
           ],
           pts: [P.chumbi],
           text: [
-            [...g.a, `${Math.round(g.d)} km`, '#b4432a'],
-            [...P.chumbi, 'Chumbi valley (Tibet)', '#2b2620'],
+            [...g.a, `${Math.round(g.d)} km`, '#bf4a26'],
+            [...P.chumbi, 'Chumbi valley (Tibet)', '#25211c'],
             [mid[0] + 0.45, mid[1] - 0.35, 'Suwałki Gap width', '#2a64a8'],
           ],
           legend: [
-            ['#b4432a', 'Narrowest here', 'dash'],
+            ['#bf4a26', 'Narrowest here', 'dash'],
             ['#2a64a8', 'Suwałki Gap width (~65 km)', 'dash'],
             ['#b07408', 'Wakhan width (~13 km)', 'dash'],
           ],
@@ -338,7 +339,7 @@ export function createLens(app) {
           <p>The Chumbi valley, a wedge of Tibet between Sikkim and Bhutan, ends about ${Math.round(ch / 10) * 10} km north of the narrowest point (straight line).</p>
           <div class="cbars">${[
             ['Wakhan corridor, Afghanistan (west end)', 13, '#b07408'],
-            ['Siliguri corridor (narrowest)', 21, '#b4432a'],
+            ['Siliguri corridor (narrowest)', 21, '#bf4a26'],
             ['Suwałki Gap, Poland–Lithuania', 65, '#2a64a8'],
           ]
             .map(([n, v, c]) => `<div><span>${n}</span><s style="width:${(v / 65) * 100}%;background:${c}"></s><b>~${v} km</b></div>`)
@@ -360,16 +361,16 @@ export function createLens(app) {
         I.setMarks({
           fill: ids.map(id => [0, id]),
           paths: [
-            { rings: [[P.kolkata, mid, P.guwahati, P.agartala]], color: '#b4432a', w: 2.6 },
+            { rings: [[P.kolkata, mid, P.guwahati, P.agartala]], color: '#bf4a26', w: 2.6 },
             { rings: [[P.kolkata, P.agartala]], color: '#2a64a8', w: 2.6 },
           ],
           pts: [P.kolkata, P.agartala],
           text: [
-            [...P.kolkata, 'Kolkata', '#2b2620'],
-            [...P.agartala, 'Agartala', '#2b2620'],
+            [...P.kolkata, 'Kolkata', '#25211c'],
+            [...P.agartala, 'Agartala', '#25211c'],
           ],
           legend: [
-            ['#b4432a', `Around through the corridor ~${r10(around)} km`],
+            ['#bf4a26', `Around through the corridor ~${r10(around)} km`],
             ['#2a64a8', `Straight across Bangladesh ~${r10(straight)} km`],
           ],
         });
@@ -383,13 +384,13 @@ export function createLens(app) {
       go() {
         save();
         I.setLayer('defacto', true);
-        const h = PASSES.map(([n, lo, la, m]) => [lo, la, `${n} ${fmt(m)} m`, '#2b2620']);
+        const h = PASSES.map(([n, lo, la, m]) => [lo, la, `${n} ${fmt(m)} m`, '#25211c']);
         I.setMarks({
           pts: PASSES.map(p => [p[1], p[2]]),
           text: h,
           legend: [
-            ['#b4432a', 'Pass (published height)'],
-            ['#6b6153', 'Line of actual control', 'dash'],
+            ['#bf4a26', 'Pass (published height)'],
+            ['#6a635a', 'Line of actual control', 'dash'],
           ],
         });
         fitB(73.2, 26.5, 93.5, 36.2);
@@ -429,19 +430,19 @@ export function createLens(app) {
         }
         I.setMarks({
           paths: [
-            { rings: [[P.delhi, qp]], color: '#b4432a', w: 2.6 },
+            { rings: [[P.delhi, qp]], color: '#bf4a26', w: 2.6 },
             { rings: [[P.delhi, qn]], color: '#2a64a8', w: 2.2 },
             { rings: [[P.delhi, qc]], color: '#2e7d4f', w: 2.2 },
           ],
           pts: [P.delhi],
           text: [
-            [...P.delhi, 'New Delhi', '#2b2620'],
-            [(P.delhi[0] + qp[0]) / 2, (P.delhi[1] + qp[1]) / 2, `${r10(dp)} km`, '#b4432a'],
+            [...P.delhi, 'New Delhi', '#25211c'],
+            [(P.delhi[0] + qp[0]) / 2, (P.delhi[1] + qp[1]) / 2, `${r10(dp)} km`, '#bf4a26'],
             [(P.delhi[0] + qn[0]) / 2, (P.delhi[1] + qn[1]) / 2, `${r10(dn)} km`, '#2a64a8'],
             [(P.delhi[0] + qc[0]) / 2, (P.delhi[1] + qc[1]) / 2, `${r10(dc)} km`, '#2e7d4f'],
           ],
           legend: [
-            ['#b4432a', 'To Pakistan'],
+            ['#bf4a26', 'To Pakistan'],
             ['#2a64a8', 'To Nepal'],
             ['#2e7d4f', 'To China'],
           ],
@@ -492,9 +493,9 @@ export function createLens(app) {
             },
           ],
           text: [
-            [...pb, 'Port Blair', '#2b2620'],
-            [...P.chennai, `Chennai ${r10(hav(pb, P.chennai))} km`, '#2b2620'],
-            [...P.kolkata, `Kolkata ${r10(hav(pb, P.kolkata))} km`, '#2b2620'],
+            [...pb, 'Port Blair', '#25211c'],
+            [...P.chennai, `Chennai ${r10(hav(pb, P.chennai))} km`, '#25211c'],
+            [...P.kolkata, `Kolkata ${r10(hav(pb, P.kolkata))} km`, '#25211c'],
             [96.6, 5.35, 'to the Strait of Malacca', '#0a95a0'],
             [pb[0] + 4.6, pb[1] + 1.2, '500 km', '#2a64a8'],
           ],
@@ -538,10 +539,10 @@ export function createLens(app) {
           h = Hp();
         I.setMarks({
           pts: cx.map(c => c.at),
-          text: cx.map(c => [...c.at, `${c.n} ${c.enters ? '↘ in' : '↗ out'}`, c.enters ? '#1d4e89' : '#b4432a']),
+          text: cx.map(c => [...c.at, `${c.n} ${c.enters ? '↘ in' : '↗ out'}`, c.enters ? '#1d4e89' : '#bf4a26']),
           legend: [
             ['#1d4e89', 'Enters India'],
-            ['#b4432a', 'Leaves India'],
+            ['#bf4a26', 'Leaves India'],
           ],
         });
         fitB(66, 20, 98, 36.5);
@@ -604,14 +605,14 @@ export function createLens(app) {
         const b = await borderPeople(50);
         if (!b) return '<p class="note">Census data did not load.</p>';
         const d = dLand(),
-          r = rasterOf(i => (d[i] <= 50 ? '#b4552f' : null));
-        I.setMarks({ raster: { ...r, alpha: 0.7 }, legend: [['#b4552f', 'Within 50 km of a land border', 'area']] });
+          r = rasterOf(i => (d[i] <= 50 ? '#bf4a26' : null));
+        I.setMarks({ raster: { ...r, alpha: 0.7 }, legend: [['#bf4a26', 'Within 50 km of a land border', 'area']] });
         I.home();
         return `<p>About ${(b.near / 1e6).toFixed(0)} million people (${((b.near / b.all) * 100).toFixed(0)}% of India in 2011) lived within 50 km of a land border with another country.</p><div class="bars">${b.by
           .slice(0, 10)
           .map(
             ([id, v]) =>
-              `<div><span>${esc(nm(id))}</span><s style="width:${(v / b.by[0][1]) * 100}%;background:#b4552f"></s><b>${(v / 1e6).toFixed(1)} m</b></div>`,
+              `<div><span>${esc(nm(id))}</span><s style="width:${(v / b.by[0][1]) * 100}%;background:#bf4a26"></s><b>${(v / 1e6).toFixed(1)} m</b></div>`,
           )
           .join('')}</div><p class="note">Estimated: each district’s 2011 population spread evenly over its land on this map.</p>`;
       },
@@ -634,13 +635,13 @@ export function createLens(app) {
                   [80.3, la],
                 ],
               ],
-              color: '#b4432a',
+              color: '#bf4a26',
               w: 2.4,
             },
           ],
           text: [
-            [74.7, la + 0.15, 'West', '#b4432a'],
-            [80.1, la + 0.15, 'East', '#b4432a'],
+            [74.7, la + 0.15, 'West', '#bf4a26'],
+            [80.1, la + 0.15, 'East', '#bf4a26'],
           ],
         });
         fitB(73.5, 10.5, 81, 15.5);
@@ -650,7 +651,7 @@ export function createLens(app) {
           p => sx(p[0]),
           120,
           p => sy(p[1]),
-        )(pr)}" fill="#e5cf91" stroke="#7a5634" stroke-width="1.2"/><line x1="8" x2="292" y1="120" y2="120" stroke="#2b2620"/>
+        )(pr)}" fill="#e5cf91" stroke="#7a5634" stroke-width="1.2"/><line x1="8" x2="292" y1="120" y2="120" stroke="#25211c"/>
           <text x="10" y="18" class="xl">← monsoon wind</text><text x="${sx(crest[0]) + 6}" y="${sy(mx) + 4}" class="xl">crest ${fmt(Math.round(mx / 10) * 10)} m</text><text x="10" y="136" class="xs">Mangaluru coast</text><text x="290" y="136" class="xs" text-anchor="end">Chennai side</text></svg>
         <p>A cut across the peninsula at ${la}°N. The south-west monsoon is forced up the Ghats, so the western slope gets heavy rain while the land beyond lies in a rain shadow; the big peninsular rivers rise near the crest and flow east.</p><p class="note">Heights from this map (~9 km averages).</p>`;
       },
@@ -680,7 +681,7 @@ export function createLens(app) {
           [79, 21.1],
         ];
         const SH = ['Siliguri', 'Northeast', 'Passes', 'Himalaya', 'Delhi', 'Kutch', 'Andamans', 'Seas', 'Rivers', 'Interior'];
-        I.setMarks({ pts: at, text: at.map((p, k) => [...p, `${k + 1} ${SH[k]}`, '#2b2620']) });
+        I.setMarks({ pts: at, text: at.map((p, k) => [...p, `${k + 1} ${SH[k]}`, '#25211c']) });
         I.home();
         return `<p>Tap a number in the story to go to each place.</p>`;
       },

@@ -216,7 +216,7 @@ export function createRegions(app) {
       .classed('ghost', true);
     svg.select('.altbg').attr('fill', 'none');
     const g = svg.append('g').attr('class', 'mergeg'),
-      cols = ['#b4432a', '#2a64a8', '#2e7d4f', '#8a4f9e', '#b07408', '#0a95a0', '#c2185b'];
+      cols = ['#bf4a26', '#2a64a8', '#2e7d4f', '#8a4f9e', '#b07408', '#0a95a0', '#c2185b'];
     ids.forEach((id, i) => {
       const f = I.feat[0].get(id),
         gm = f.geometry,
@@ -240,14 +240,14 @@ export function createRegions(app) {
         .duration(reduced ? 0 : 900)
         .ease(d3.easeCubicInOut)
         .attr('transform', 'translate(0,0)')
-        .attr('fill', '#b4432a')
+        .attr('fill', '#bf4a26')
         .attr('fill-opacity', 0.32)
         .attr('stroke-opacity', 0);
     });
     g.append('path')
       .attr('d', st.outline.map(r => 'M' + r.map(([lo, la]) => `${sx(lo).toFixed(1)},${sy(la).toFixed(1)}`).join('L')).join(''))
       .attr('fill', 'none')
-      .attr('stroke', '#2b2620')
+      .attr('stroke', '#25211c')
       .attr('stroke-width', 2.6)
       .attr('opacity', 0)
       .transition()
@@ -262,7 +262,7 @@ export function createRegions(app) {
       .on('end', () => {
         if (app.alt.mode() === 'map') {
           svg.style('display', 'none').classed('ghost', false);
-          svg.select('.altbg').attr('fill', '#f1ece2');
+          svg.select('.altbg').attr('fill', '#faf7f2');
         }
       });
   }
@@ -284,7 +284,7 @@ export function createRegions(app) {
           'The narrow link',
           `The only land link to the rest of India is the Siliguri corridor in West Bengal, about ${Math.round(f.gap.d)} km wide at its narrowest here, between Nepal and Bangladesh.`,
           () => {
-            I.setMarks({ gap: [f.gap.a, f.gap.b], text: [[...f.gap.a, `${Math.round(f.gap.d)} km`, '#b4432a']] });
+            I.setMarks({ gap: [f.gap.a, f.gap.b], text: [[...f.gap.a, `${Math.round(f.gap.d)} km`, '#bf4a26']] });
             I.fitBounds(86, 24.5, 90.5, 28, 0.05);
           },
         ],
@@ -296,8 +296,8 @@ export function createRegions(app) {
             /* validated all-pairs, colour-blind safe on paper */ I.setMarks({
               paths: (F2?.neighbours || [])
                 .filter(n => st.ctry.some(([c]) => c === n.n))
-                .map(n => ({ rings: n.lines, color: pal[n.n] || '#2b2620', w: 2.6 })),
-              legend: st.ctry.map(([c]) => [pal[c] || '#2b2620', c]),
+                .map(n => ({ rings: n.lines, color: pal[n.n] || '#25211c', w: 2.6 })),
+              legend: st.ctry.map(([c]) => [pal[c] || '#25211c', c]),
             });
             fit(ids);
           },
@@ -310,11 +310,11 @@ export function createRegions(app) {
               paths: [
                 {
                   rings: (D.rivers || []).filter(r => ['Yarlung Tsangpo', 'Siang', 'Brahmaputra'].includes(r.n)).map(r => r.p),
-                  color: '#1d6fb8',
+                  color: '#2f78a8',
                   w: 3.4,
                 },
               ],
-              legend: [['#1d6fb8', 'Brahmaputra']],
+              legend: [['#2f78a8', 'Brahmaputra']],
             });
             fit(ids);
           },
@@ -469,7 +469,6 @@ export function createRegions(app) {
           h = H();
         const r = await h.choro(k, {
           state: id,
-          hue: m[2] || 'terra',
           title: `${m[1]}, 2011`,
           fmt: dens ? v => fmt(Math.round(v / 10) * 10) : k === 'sex' ? v => String(Math.round(v)) : undefined,
         });
@@ -510,7 +509,7 @@ export function createRegions(app) {
     const col = mapW + 24 * sc,
       cw = W - col - 36 * sc,
       row = (k2, v2, y) =>
-        `<text x="${col}" y="${y}" font-family="Inter,sans-serif" font-size="${8.5 * sc}" fill="#6b6153">${esc(k2)}</text><text x="${W - 36 * sc}" y="${y}" text-anchor="end" font-family="Inter,sans-serif" font-weight="600" font-size="${9.5 * sc}" fill="#2b2620">${esc(v2)}</text>`;
+        `<text x="${col}" y="${y}" font-family="Inter,sans-serif" font-size="${8.5 * sc}" fill="#6a635a">${esc(k2)}</text><text x="${W - 36 * sc}" y="${y}" text-anchor="end" font-family="Inter,sans-serif" font-weight="600" font-size="${9.5 * sc}" fill="#25211c">${esc(v2)}</text>`;
     const rows = [
       ['Capital', cap?.[0] || '—'],
       ['Area', `${fmt(Math.round(F.area / 100) * 100)} km²`],
@@ -534,7 +533,7 @@ export function createRegions(app) {
         .map(([k2, v2]) => {
           const out =
             row(k2, v2, y) +
-            `<line x1="${col}" x2="${W - 36 * sc}" y1="${y + 6 * sc}" y2="${y + 6 * sc}" stroke="#e3dccd" stroke-width="${0.6 * sc}"/>`;
+            `<line x1="${col}" x2="${W - 36 * sc}" y1="${y + 6 * sc}" y2="${y + 6 * sc}" stroke="#e6e1d8" stroke-width="${0.6 * sc}"/>`;
           y += 21 * sc;
           return out;
         })
@@ -547,12 +546,12 @@ export function createRegions(app) {
       cy = d3.scaleLinear([0, d3.max(hc, q => q[1]) * 1.05 || 100], [cyTop + chH, cyTop]).nice(),
       thin = hc.filter((_, i) => i % Math.max(1, (hc.length / 200) | 0) === 0);
     body +=
-      `<text x="${col}" y="${cyTop - 12 * sc}" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${12 * sc}" fill="#2b2620">Height curve</text>` +
+      `<text x="${col}" y="${cyTop - 12 * sc}" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${12 * sc}" fill="#25211c">Height curve</text>` +
       cy
         .ticks(3)
         .map(
           v =>
-            `<line x1="${col}" x2="${W - 36 * sc}" y1="${cy(v)}" y2="${cy(v)}" stroke="#e3dccd" stroke-width="${0.6 * sc}"/><text x="${col - 3 * sc}" y="${cy(v) + 3 * sc}" text-anchor="end" font-family="Inter,sans-serif" font-size="${6.5 * sc}" fill="#6b6153">${fmt(v)}</text>`,
+            `<line x1="${col}" x2="${W - 36 * sc}" y1="${cy(v)}" y2="${cy(v)}" stroke="#e6e1d8" stroke-width="${0.6 * sc}"/><text x="${col - 3 * sc}" y="${cy(v) + 3 * sc}" text-anchor="end" font-family="Inter,sans-serif" font-size="${6.5 * sc}" fill="#6a635a">${fmt(v)}</text>`,
         )
         .join('') +
       `<path d="${d3.area(
@@ -561,7 +560,7 @@ export function createRegions(app) {
         q => cy(q[1]),
       )(
         thin,
-      )}" fill="#e5cf91" stroke="#7a5634" stroke-width="${sc}"/><text x="${(col + W - 36 * sc) / 2}" y="${cyTop + chH + 14 * sc}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${6.5 * sc}" fill="#6b6153">share of the land higher than this (m)</text>`;
+      )}" fill="#e5cf91" stroke="#7a5634" stroke-width="${sc}"/><text x="${(col + W - 36 * sc) / 2}" y="${cyTop + chH + 14 * sc}" text-anchor="middle" font-family="Inter,sans-serif" font-size="${6.5 * sc}" fill="#6a635a">share of the land higher than this (m)</text>`;
     // locator
     const ly = cyTop + chH + 32 * sc,
       lw = cw,
@@ -585,9 +584,9 @@ export function createRegions(app) {
           .join('');
     const g = f.geometry,
       sr = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat();
-    body += `<path d="${LP(D.border)}" fill="#ece5d6" stroke="#8a7d6c" stroke-width="${0.5 * sc}"/><path d="${LP(sr)}" fill="#b4432a"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H2}" viewBox="0 0 ${W} ${H2}"><rect width="${W}" height="${H2}" fill="#f6f1e7"/><svg x="${mx}" y="${top}" width="${mw}" height="${mapH}" viewBox="0 0 ${mw} ${mapH}" overflow="hidden">${inner}</svg><rect x="${mx}" y="${top}" width="${mw}" height="${mapH}" fill="none" stroke="#2b2620" stroke-width="${0.8 * sc}"/>
-      <text x="${30 * sc}" y="${H2 * 0.065}" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${40 * sc}" fill="#2b2620">${esc(title || name)}</text><text x="${30 * sc}" y="${H2 * 0.065 + 20 * sc}" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${14 * sc}" fill="#6b6153">${esc(sub || (h.UTS.includes(name) ? 'Union Territory of India' : 'A state of India'))}</text>
+    body += `<path d="${LP(D.border)}" fill="#ece5d6" stroke="#8a7d6c" stroke-width="${0.5 * sc}"/><path d="${LP(sr)}" fill="#bf4a26"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H2}" viewBox="0 0 ${W} ${H2}"><rect width="${W}" height="${H2}" fill="#f6f1e7"/><svg x="${mx}" y="${top}" width="${mw}" height="${mapH}" viewBox="0 0 ${mw} ${mapH}" overflow="hidden">${inner}</svg><rect x="${mx}" y="${top}" width="${mw}" height="${mapH}" fill="none" stroke="#25211c" stroke-width="${0.8 * sc}"/>
+      <text x="${30 * sc}" y="${H2 * 0.065}" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${40 * sc}" fill="#25211c">${esc(title || name)}</text><text x="${30 * sc}" y="${H2 * 0.065 + 20 * sc}" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${14 * sc}" fill="#6a635a">${esc(sub || (h.UTS.includes(name) ? 'Union Territory of India' : 'A state of India'))}</text>
       ${body}
       <text x="${W / 2}" y="${H2 - 18 * sc}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${7 * sc}" fill="#8f846f">Borders: Survey of India outline via DataMeet. Heights: ~9 km grid. People: Census of India 2011. Lengths measured on simplified lines. Made with Classic India.</text></svg>`;
   }

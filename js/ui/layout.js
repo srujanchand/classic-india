@@ -200,6 +200,7 @@ export function createLayout(app) {
   );
 
   // ---- which panels are open: the legend moves out of their way, and on phones only one sheet shows at a time
+  let sheetWas = false;
   app.layoutChanged = () => {
     const lp = $('lp'),
       rp = $('rp'),
@@ -207,6 +208,12 @@ export function createLayout(app) {
     root.classList.toggle('lp-open', !lp.hidden);
     root.classList.toggle('rp-open', !rp.hidden);
     lp.classList.toggle('behind', phone() && both);
+    // phones: when a sheet comes up over the whole-country view, India moves into the space above it
+    const open = !lp.hidden || !rp.hidden;
+    if (phone() && open !== sheetWas) {
+      sheetWas = open;
+      if (I.atHome?.()) setTimeout(() => I.atHome() && I.home(420), 60);
+    }
   };
 
   // ---- phone sheets: drag the grip between a peek, half the screen and nearly full

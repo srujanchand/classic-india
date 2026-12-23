@@ -4,6 +4,7 @@
 // Districts use their own 2011 Census row; land figures are measured on this map's grid.
 // Cities have their own 2011 population and location; census rates for a city are those of the district it sits in, and say so.
 import { fmt, esc } from '../core/stats.js';
+import { RAMPS, DIVERGING } from '../core/palette.js';
 
 export function createCompare(app) {
   const d3 = window.d3,
@@ -401,7 +402,7 @@ export function createCompare(app) {
             })
             .join('');
         const lab = p.it.type === 'district' ? p.it.short : p.it.name;
-        return `<path d="${P(p.rings)}" fill="${COL[p.ci]}" fill-opacity=".85" stroke="#fffdf8" stroke-width=".5"/><text x="${ox + (p.w * k) / 2}" y="${Hh - 8}" text-anchor="middle" class="cmplab">${esc(lab.length > 18 ? lab.slice(0, 17) + '…' : lab)}</text>`;
+        return `<path d="${P(p.rings)}" fill="${COL[p.ci]}" fill-opacity=".85" stroke="#ffffff" stroke-width=".5"/><text x="${ox + (p.w * k) / 2}" y="${Hh - 8}" text-anchor="middle" class="cmplab">${esc(lab.length > 18 ? lab.slice(0, 17) + '…' : lab)}</text>`;
       })
       .join('');
     return `<p class="lbl cmpcap">Same scale</p><svg class="cmpshapes" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Outlines at the same scale">${body}</svg>`;
@@ -760,15 +761,15 @@ export function createCompare(app) {
           ds
             .map(
               (d, k) =>
-                `<circle cx="${x(d.v).toFixed(1)}" cy="${(y0 + rowH / 2 + (((k * 7919) % 17) - 8) * 0.9).toFixed(1)}" r="${W < 500 ? 3.2 : 4}" fill="${COL[i]}" fill-opacity=".72" stroke="#fffdf8" stroke-width=".6"><title>${esc(d.n)} (${esc(nm(d.st))}): ${f(d.v)}</title></circle>`,
+                `<circle cx="${x(d.v).toFixed(1)}" cy="${(y0 + rowH / 2 + (((k * 7919) % 17) - 8) * 0.9).toFixed(1)}" r="${W < 500 ? 3.2 : 4}" fill="${COL[i]}" fill-opacity=".72" stroke="#ffffff" stroke-width=".6"><title>${esc(d.n)} (${esc(nm(d.st))}): ${f(d.v)}</title></circle>`,
             )
             .join('') +
-          (Number.isFinite(sv) ? `<line x1="${x(sv)}" x2="${x(sv)}" y1="${y0 + 4}" y2="${y0 + rowH - 4}" stroke="#2b2620" stroke-width="2.4"/>` : '')
+          (Number.isFinite(sv) ? `<line x1="${x(sv)}" x2="${x(sv)}" y1="${y0 + 4}" y2="${y0 + rowH - 4}" stroke="#25211c" stroke-width="2.4"/>` : '')
         );
       })
       .join('');
     const ind = Number.isFinite(iv)
-      ? `<line x1="${x(iv)}" x2="${x(iv)}" y1="14" y2="${Hh - 14}" stroke="#6b6153" stroke-dasharray="4 3"/><text x="${x(iv)}" y="11" text-anchor="middle" class="sxt">India ${f(iv)}</text>`
+      ? `<line x1="${x(iv)}" x2="${x(iv)}" y1="14" y2="${Hh - 14}" stroke="#6a635a" stroke-dasharray="4 3"/><text x="${x(iv)}" y="11" text-anchor="middle" class="sxt">India ${f(iv)}</text>`
       : '';
     return `<svg class="cmpstrip" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Every district as a dot, one row per item">${ticks}${ind}${rows}</svg><p class="note" style="margin-top:2px">${lg ? 'Log scale: each step is ten times the last. ' : ''}Each dot is a district; the black tick is the ${its.some(i => i.group) ? 'state or zone' : 'state'} figure${Number.isFinite(iv) ? '; the dashed line is India' : ''}.</p>`;
   }
@@ -828,7 +829,7 @@ export function createCompare(app) {
 
   // ================= difference map: every district against one place, on one measure =================
   const DBANDS = { pct: [15, 5, 'points'], gap: [8, 3, 'points'], sex: [60, 20, 'per 1,000'] };
-  const DCOL = ['#b4552f', '#ebc39c', '#e7e2d8', '#b9cfe6', '#3f74b3']; // from the validated warm and blue ramps, grey in the middle
+  const DCOL = DIVERGING;
   const ratioM = () => dm === 'pop' || dm === 'dens';
   function refValue(it) {
     const r = census(it);
@@ -1080,16 +1081,16 @@ export function createCompare(app) {
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif',
       colW = (W - 360 - 60) / its.length;
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, W, Hc);
-    g.fillStyle = '#fffdf8';
+    g.fillStyle = '#ffffff';
     g.beginPath();
     g.roundRect(30, 30, W - 60, Hc - 60, 24);
     g.fill();
-    g.fillStyle = '#b4432a';
+    g.fillStyle = '#bf4a26';
     g.font = `600 22px ${sans}`;
     g.fillText('COMPARE', 70, 92);
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.font = `600 44px ${serif}`;
     let t = its.map(it => it.name).join(' · ');
     while (g.measureText(t).width > W - 140 && t.length > 10) t = t.slice(0, -2);
@@ -1100,12 +1101,12 @@ export function createCompare(app) {
       g.beginPath();
       g.arc(x + 9, 196, 9, 0, 7);
       g.fill();
-      g.fillStyle = '#2b2620';
+      g.fillStyle = '#25211c';
       g.font = `600 20px ${sans}`;
       let n = it.name;
       while (g.measureText(n).width > colW - 34 && n.length > 4) n = n.slice(0, -2);
       g.fillText(n === it.name ? n : n + '…', x + 26, 203);
-      g.fillStyle = '#6b6153';
+      g.fillStyle = '#6a635a';
       g.font = `15px ${sans}`;
       g.fillText(TYPE[it.type], x + 26, 224);
     });
@@ -1114,7 +1115,7 @@ export function createCompare(app) {
         nums = vals.filter(Number.isFinite),
         mx = Math.max(...nums, 1e-9),
         hi = Math.max(...nums);
-      g.fillStyle = '#e3dccd';
+      g.fillStyle = '#e6e1d8';
       g.fillRect(70, y - 30, W - 140, 1);
       g.fillStyle = '#4a4237';
       g.font = `600 19px ${sans}`;
@@ -1122,7 +1123,7 @@ export function createCompare(app) {
       vals.forEach((v, i) => {
         const x = 360 + i * colW;
         if (!Number.isFinite(v)) return;
-        g.fillStyle = '#2b2620';
+        g.fillStyle = '#25211c';
         g.font = `${v === hi && nums.length > 1 ? 700 : 500} 21px ${sans}`;
         g.fillText(p[4](v).replace(/&nbsp;/g, ' '), x, y);
         g.fillStyle = COL[i];
@@ -1131,7 +1132,7 @@ export function createCompare(app) {
         g.fill();
       });
     });
-    g.fillStyle = '#6b6153';
+    g.fillStyle = '#6a635a';
     g.font = `15px ${sans}`;
     g.fillText('Classic India · people and homes: Census of India 2011 · land: measured on the map', 70, Hc - 76);
     if (its.some(it => it.type === 'city')) g.fillText('A city’s population is its own; its reading, homes and women-per-men figures are those of the district it sits in.', 70, Hc - 52);
@@ -1315,9 +1316,9 @@ export function createCompare(app) {
         ring = ref.type === 'city' ? null : ref.type === 'zone' || ref.type === 'state' ? app.regions.stats(ref.ids).outline : [[...ringsOf(ref)[0], ringsOf(ref)[0][0]]];
       I.setMarks({
         choro: { lay: 1, vals: ds.map(d => [d.id, DCOL[d.b]]) },
-        paths: ring ? [{ rings: ring, color: '#2b2620', w: 2.6 }] : [],
-        dots: ref.type === 'city' ? [{ lo: ref.lo, la: ref.la, color: '#2b2620' }] : undefined,
-        text: ref.type === 'city' ? [[ref.lo, ref.la, ref.name, '#2b2620']] : undefined,
+        paths: ring ? [{ rings: ring, color: '#25211c', w: 2.6 }] : [],
+        dots: ref.type === 'city' ? [{ lo: ref.lo, la: ref.la, color: '#25211c' }] : undefined,
+        text: ref.type === 'city' ? [[ref.lo, ref.la, ref.name, '#25211c']] : undefined,
         legend: DCOL.map((c, k) => [c, labs[k], 'area']),
       });
       I.fitBounds(68, 7, 97.5, 36, 0.04);
@@ -1327,7 +1328,7 @@ export function createCompare(app) {
       const ar = its.filter(areal);
       if (!ready || !ar.length) return;
       const ds = ar.flatMap(districtsOf),
-        BL = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89'],
+        BL = RAMPS.neutral,
         q = d3.scaleQuantile(
           ds.map(d => d.v),
           BL,
@@ -1336,7 +1337,7 @@ export function createCompare(app) {
         f = DM[dm][2];
       I.setMarks({
         choro: { lay: 1, vals: ds.map(d => [d.id, q(d.v)]) },
-        paths: ar.map((it, i) => ({ rings: app.regions.stats(it.ids).outline, color: ar.length > 1 ? COL[i] : '#2b2620', w: 2.4 })),
+        paths: ar.map((it, i) => ({ rings: app.regions.stats(it.ids).outline, color: ar.length > 1 ? COL[i] : '#25211c', w: 2.4 })),
         legend: BL.map((c, i) => [c, i === 0 ? `under ${f(th[0])}` : i === 4 ? `${f(th[3])} or more` : `${f(th[i - 1])}–${f(th[i])}`, 'area']),
       });
       const b = d3.geoBounds({ type: 'FeatureCollection', features: ar.flatMap(it => it.ids).map(id => I.feat[0].get(id)) });
@@ -1366,7 +1367,7 @@ export function createCompare(app) {
         ...its.filter(it => it.type === 'zone').map(it => ({ rings: app.regions.stats(it.ids).outline, color: COL[its.indexOf(it)], w: 2.6 })),
         ...its.filter(it => AREAL[it.type]).map(it => ({ rings: [[...it.poly, it.poly[0]]], color: COL[its.indexOf(it)], w: 2.4 })),
       ],
-      lines: city.length >= 2 ? [{ rings: [[[city[0][0].lo, city[0][0].la], [city[1][0].lo, city[1][0].la]]], color: '#2b2620', dash: [6, 4] }] : undefined,
+      lines: city.length >= 2 ? [{ rings: [[[city[0][0].lo, city[0][0].la], [city[1][0].lo, city[1][0].la]]], color: '#25211c', dash: [6, 4] }] : undefined,
       dots: city.map(([it, i]) => ({ lo: it.lo, la: it.la, color: COL[i] })),
       text: city.map(([it, i]) => [it.lo, it.la, it.name, COL[i]]),
       legend: its.map((it, i) => [COL[i], it.name, it.type === 'city' ? 'point' : 'area']),

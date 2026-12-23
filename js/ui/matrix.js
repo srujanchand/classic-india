@@ -2,8 +2,8 @@
 // column on one colour scale with round, readable breaks. Used by the Compare studio's Matrix tab and
 // by the India matrix page (#matrix=homes|people).
 import { fmt, esc } from '../core/stats.js';
+import { RAMPS, rampFor } from '../core/palette.js';
 
-export const BLUE = ['#e6eef6', '#b9cfe6', '#7fa6d1', '#3f74b3', '#1d4e89']; // validated sequential ramp
 export const SETS = {
   homes: { n: 'Homes', keys: ['elec', 'toilet', 'lpg', 'tap', 'phone'] },
   people: { n: 'People', keys: ['lit', 'gap', 'sex', 'dens', 'pop'] },
@@ -19,7 +19,7 @@ const niceRound = q => {
   return Math.round(q / (5 * m)) * 5 * m;
 };
 // five classes from the data's fifths, rounded; falls back to two significant figures if rounding merges breaks
-export function niceScale(values, ramp = BLUE) {
+export function niceScale(values, ramp = RAMPS.neutral) {
   const v = Float64Array.from(values.filter(Number.isFinite)).sort();
   if (v.length < 2) return Object.assign(() => ramp[2], { breaks: [] });
   const raw = [0.2, 0.4, 0.6, 0.8].map(p => d3.quantileSorted(v, p));
@@ -74,8 +74,8 @@ export function createMatrix(app) {
     if (p.ring) m.paths.push({ rings: p.ring, color: p.color, w: 2.5 });
     if (p.city) m.dots.push({ lo: p.city[0], la: p.city[1], color: p.color, r: 5 });
     for (const t of p.towns || []) {
-      m.dots.push({ lo: t[1], la: t[2], color: '#2b2620', r: 3 });
-      m.text.push([t[1], t[2], t[0], '#2b2620']);
+      m.dots.push({ lo: t[1], la: t[2], color: '#25211c', r: 3 });
+      m.text.push([t[1], t[2], t[0], '#25211c']);
     }
     cv._T = T;
     // small maps stay plain: shading, state lines and the few towns named here
@@ -211,7 +211,7 @@ export function createMatrix(app) {
     for (const k of SETS[set].keys) {
       const vals = districtVals(C, k),
         f = meta(C, k)[1],
-        scale = niceScale([...vals.values()]),
+        scale = niceScale([...vals.values()], rampFor(k)),
         p = { C, box: INDIA, vals, scale, f, lay: SETS[set].lay ?? 1, towns: X.towns.filter(t => ['Delhi', 'Mumbai', 'Kolkata', 'Chennai', 'Bengaluru'].includes(t[0])) },
         cv = $('mxc_' + k);
       $('mxl_' + k).innerHTML = legendItems(scale, f)
@@ -260,16 +260,16 @@ export function createMatrix(app) {
     const g = c.getContext('2d'),
       serif = '"EB Garamond", Georgia, serif',
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, Wd, Hc);
-    g.fillStyle = '#a8442a';
+    g.fillStyle = '#bf4a26';
     g.font = `600 20px ${sans}`;
     g.fillText(('India matrix · ' + SETS[M.set].n).toUpperCase(), 48, 62);
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.font = `600 46px ${serif}`;
     wrap(g, F.title, 48, 118, Wd - 96, 54);
     g.font = `22px ${sans}`;
-    g.fillStyle = '#4a443b';
+    g.fillStyle = '#46403a';
     wrap(g, F.sub, 48, 200, Wd - 96, 30);
     keys.forEach((k, i) => {
       const x = 48 + (i % cols) * (pw + 28),
@@ -280,12 +280,12 @@ export function createMatrix(app) {
       document.body.append(off);
       paintPanel(off, p);
       g.font = `600 24px ${sans}`;
-      g.fillStyle = '#2b2620';
+      g.fillStyle = '#25211c';
       g.fillText(SHORT[k], x, y + 26);
       const v = nat(M.C, k);
       if (Number.isFinite(v)) {
         g.font = `20px ${sans}`;
-        g.fillStyle = '#6e665a';
+        g.fillStyle = '#6a635a';
         g.fillText('India ' + meta(M.C, k)[1](v), x + g.measureText(SHORT[k]).width + 40, y + 26);
       }
       g.drawImage(off, x, y + 40, pw, ph);
@@ -295,12 +295,12 @@ export function createMatrix(app) {
       items.forEach(([col, t], j) => {
         g.fillStyle = col;
         g.fillRect(x + j * lw, y + 52 + ph, lw - 3, 12);
-        g.fillStyle = '#4a443b';
+        g.fillStyle = '#46403a';
         g.font = `15px ${sans}`;
         g.fillText(t, x + j * lw, y + 86 + ph);
       });
     });
-    g.fillStyle = '#6e665a';
+    g.fillStyle = '#6a635a';
     g.font = `16px ${sans}`;
     g.fillText(M.set === 'economy' ? `RBI Handbook of Statistics 2025-26 (National Statistics Office), state income ${app.econ.fy(app.econ.Y)}. Each map has its own scale, in five groups of states with round breaks.` : 'Census of India 2011, district tables, on 2011 district boundaries. Each map has its own scale, in five groups of districts with round breaks.', 48, Hc - 40);
     g.font = `600 16px ${sans}`;

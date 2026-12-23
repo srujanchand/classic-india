@@ -104,7 +104,7 @@ export function createEconomy(app) {
       ymax = d3.max(ser.flat(), p => p[1]),
       y = d3.scaleLinear([0, ymax * 1.05], [H - m.b, m.t]).nice(4),
       line = d3.line(p => x(p[0]), p => y(p[1])),
-      col = ['#b4552f', '#6e665a'],
+      col = ['#33823f', '#6a635a'],
       ticks = y.ticks(4),
       last = ser.map(s => s[s.length - 1]);
     // end labels, nudged apart if they would touch
@@ -126,7 +126,7 @@ export function createEconomy(app) {
       ${[E.y0, 2017, 2021, last[0][0]].filter((v, i, a) => a.indexOf(v) === i).map(t => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${fy(t)}</text>`).join('')}
       <path d="${line(ser[1])}" fill="none" stroke="${col[1]}" stroke-width="2" stroke-dasharray="4 3"/>
       <path d="${line(ser[0])}" fill="none" stroke="${col[0]}" stroke-width="2.2"/>
-      ${last.map((p, i) => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="${col[i]}"/><text x="${x(p[0]) + 6}" y="${ly[i] + 3.5}" class="ecl" fill="${i ? '#4a443b' : '#7a2a17'}">${i ? 'India' : esc(name.length > 11 ? name.split(' ')[0] : name)}</text>`).join('')}
+      ${last.map((p, i) => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="${col[i]}"/><text x="${x(p[0]) + 6}" y="${ly[i] + 3.5}" class="ecl" fill="${i ? '#46403a' : '#12522a'}">${i ? 'India' : esc(name.length > 11 ? name.split(' ')[0] : name)}</text>`).join('')}
       ${pts}</svg>`;
   }
 
@@ -147,7 +147,7 @@ export function createEconomy(app) {
         .sort((a, b) => b[1] - a[1]),
       mx = bars[0]?.[1] || 1;
     const sg = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
-    return `<div class="kpis eckpis"><div><b>${rs(s.pc)}</b><span>income per person, ${fy(s.y)}</span></div><div><b>${crore(s.sdp).replace(' crore', ' cr')}</b><span>size of the economy</span></div><div><b>${Number.isFinite(s.gp5) ? sg(s.gp5) : '–'}</b><span>growth per person a year</span></div></div>
+    return `<div class="kpis eckpis"><div><b>${rs(s.pc)}</b><span>income per person, ${fy(s.y)}</span></div><div><b>${crore(s.sdp).replace(/ lakh crore| crore/, '')}</b><span>${s.sdp >= 1e5 ? 'lakh crore' : 'crore'}, size of the economy</span></div><div><b>${Number.isFinite(s.gp5) ? sg(s.gp5) : '–'}</b><span>growth per person a year</span></div></div>
       <dl><dt>Income per person</dt><dd>${ord(rp[0])} of ${rp[1]} <small>(${vsI >= 1.05 ? `${vsI.toFixed(1)}× India’s` : vsI <= 0.95 ? `${Math.round(vsI * 100)}% of India’s` : 'about India’s'} ${rs(iv)})</small></dd>
       ${Number.isFinite(s.gp5) ? `<dt>Growth per person</dt><dd>${ord(rg[0])} of ${rg[1]} <small>(${fy(s.y - 5)} to ${fy(s.y)}, after inflation; India ${indiaG5(s.y).toFixed(1)}% a year)</small></dd>` : ''}
       ${Number.isFinite(s.g5) ? `<dt>Whole economy grew</dt><dd>${sg(s.g5)} a year <small>(same years, after inflation)</small></dd>` : ''}

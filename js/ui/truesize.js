@@ -205,7 +205,7 @@ export function createTrueSize(app) {
     const g = c.getContext('2d'),
       path = d3.geoPath(T.proj, g);
     g.scale(dpr, dpr);
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#dbe7ee';
     if (T.view === 'merc') g.fillRect(0, 0, w, h);
@@ -260,7 +260,7 @@ export function createTrueSize(app) {
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(247,242,232,.9)';
       g.strokeText(c2.n, p[0], p[1]);
-      g.fillStyle = '#6e665a';
+      g.fillStyle = '#6a635a';
       g.fillText(c2.n, p[0], p[1]);
     }
     return c;
@@ -322,7 +322,7 @@ export function createTrueSize(app) {
       while (used.some(b => Math.abs(b[1] - y) < 16 && Math.abs(b[0] - p[0]) < (b[2] + tw) / 2 + 4)) y += 17;
       used.push([p[0], y, tw]);
       g.lineWidth = 3.5;
-      g.strokeStyle = 'rgba(255,253,248,.92)';
+      g.strokeStyle = 'rgba(255,255,255,.92)';
       g.strokeText(sh.n, p[0], y);
       g.fillStyle = sh.txt;
       g.fillText(sh.n, p[0], y);
@@ -331,7 +331,7 @@ export function createTrueSize(app) {
         if (t2) {
           g.font = '600 12px Inter,system-ui,sans-serif';
           const w2 = g.measureText(t2).width + 14;
-          g.fillStyle = 'rgba(43,38,32,.88)';
+          g.fillStyle = 'rgba(37,33,28,.88)';
           g.beginPath();
           g.roundRect(p[0] - w2 / 2, y + 10, w2, 20, 10);
           g.fill();
@@ -376,8 +376,8 @@ export function createTrueSize(app) {
   function panelHTML() {
     return `<div class="tsadd"><label for="tsq">Add a place or a country</label><div class="stfind"><input id="tsq" type="search" role="combobox" aria-expanded="false" aria-controls="tsl" aria-autocomplete="list" autocomplete="off" placeholder="e.g. Rajasthan, Pune, Japan"><ul id="tsl" role="listbox" aria-label="Matches" hidden></ul></div></div>
       <div class="tschips" id="tsChips" aria-live="polite">${chipsHTML()}</div>
-      <div class="tspicks"><p class="stgrp">Within India</p><div class="stchips">${IPICKS.map((p, i) => `<button class="pill" data-ipick="${i}">${esc(p[0])}</button>`).join('')}<button class="pill dark" id="tsSurpriseIn">Surprise me</button></div></div>
-      <div class="tspicks"><p class="stgrp">Around the world</p><div class="stchips">${PICKS.map((p, i) => `<button class="pill" data-pick="${i}">${esc(p[0])}</button>`).join('')}<button class="pill dark" id="tsSurprise">Surprise me</button></div></div>
+      <div class="tspicks"><p class="stgrp">Within India</p><div class="stchips">${IPICKS.map((p, i) => `<button class="pill" data-ipick="${i}">${esc(p[0])}</button>`).join('')}<button class="pill" id="tsSurpriseIn">Surprise me</button></div></div>
+      <div class="tspicks"><p class="stgrp">Around the world</p><div class="stchips">${PICKS.map((p, i) => `<button class="pill" data-pick="${i}">${esc(p[0])}</button>`).join('')}<button class="pill" id="tsSurprise">Surprise me</button></div></div>
       <p class="note">Shapes move by turning round the globe, so their size stays true. On the Mercator view (the usual web map), land near the poles is drawn far too big: watch a shape swell as you drag it north. The equal-area view keeps every size honest. Countries: Natural Earth (de facto borders). India: its official outline.</p>`;
   }
   function renderPanel() {
@@ -628,20 +628,20 @@ export function createTrueSize(app) {
     c.height = Math.round(h + head + foot);
     const g = c.getContext('2d'),
       sans = 'Inter, system-ui, sans-serif';
-    g.fillStyle = '#f1ece2';
+    g.fillStyle = '#faf7f2';
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(src, 0, head);
     g.scale(u, u);
     const W0 = w / u,
       s0 = T.shapes[T.shapes.length - 1];
-    g.fillStyle = '#a8442a';
+    g.fillStyle = '#bf4a26';
     g.font = `600 13px ${sans}`;
     g.fillText('CLASSIC INDIA · TRUE SIZE', 24, 34);
-    g.fillStyle = '#2b2620';
+    g.fillStyle = '#25211c';
     g.font = `600 30px "EB Garamond", Georgia, serif`;
     g.fillText(s0 ? `${s0.n} is ${readout(s0).like.replace('About ', 'about ')}` : 'True size', 24, 76, W0 - 48);
     g.font = `14px ${sans}`;
-    g.fillStyle = '#4a443b';
+    g.fillStyle = '#46403a';
     g.fillText(T.view === 'merc' ? 'Mercator view: land near the poles is drawn too big. Moved shapes keep their true size.' : 'Equal Earth view: every size on the map is true.', 24, 102, W0 - 48);
     let y = (head + h) / u + 30;
     g.font = `14px ${sans}`;
@@ -649,11 +649,11 @@ export function createTrueSize(app) {
       const r = readout(sh);
       g.fillStyle = sh.col;
       g.fillRect(24, y - 11, 12, 12);
-      g.fillStyle = '#2b2620';
+      g.fillStyle = '#25211c';
       g.fillText(`${sh.n} · ${r.area} · ${r.where}`, 44, y, W0 - 70);
       y += 26;
     }
-    g.fillStyle = '#6e665a';
+    g.fillStyle = '#6a635a';
     g.font = `12px ${sans}`;
     g.fillText('Countries: Natural Earth, de facto borders. India: official outline. Areas measured on the globe.', 24, c.height / u - 18, W0 - 220);
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
