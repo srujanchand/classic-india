@@ -73,6 +73,19 @@ export function createStudio(app) {
   }
   const outline = it => (it.type === 'city' ? null : it.type === 'state' || it.type === 'zone' ? app.regions.stats(it.ids).outline : S.C.ringsOf(it).map(r => [...r, r[0]]));
   const pointOf = it => (it.type === 'district' ? (X.districts[it.id - 1] ? [X.districts[it.id - 1][2], X.districts[it.id - 1][3]] : [it.lo, it.la]) : [it.lo, it.la]);
+  // the shape that lights a place up: its outline, or a 20 km circle round a city
+  const spotCache = new Map();
+  function spotRings(it) {
+    if (spotCache.has(it.k)) return spotCache.get(it.k);
+    let rings;
+    if (it.type === 'city' || !outline(it)) {
+      const k = Math.cos((it.la * Math.PI) / 180),
+        r = 20 / 111.32;
+      rings = [d3.range(49).map(i => [it.lo + (Math.cos((i / 48) * 2 * Math.PI) * r) / k, it.la + Math.sin((i / 48) * 2 * Math.PI) * r])];
+    } else rings = outline(it);
+    spotCache.set(it.k, rings);
+    return rings;
+  }
   const pointy = it => it.type === 'city' || it.type === 'district' || it.type === 'radius';
 
   // ---------- district data for the maps and the strip
@@ -139,7 +152,8 @@ export function createStudio(app) {
         const rr = moved(rb, centre(S.box[1]), S.at);
         m.polys.push({ polys: [rr.map(r => r.slice(0, -1))], fill: 'rgba(176,116,8,.18)', w: 0, clip: false });
         m.paths.push({ rings: rr, color: B_COL, w: 3, dash: [7, 4] });
-      }
+        if (S.spot) m.spot = [{ rings: spotRings(S.its[0]), color: A_COL }, { rings: rr, color: B_COL }];
+      } else if (S.spot && ring) m.spot = [{ rings: spotRings(S.its[0]), color: A_COL }];
       return m;
     }
     if (ring) {
@@ -148,6 +162,7 @@ export function createStudio(app) {
     }
     rings(i, pointOf(it));
     if (it.type === 'city') m.dots.push({ lo: it.lo, la: it.la, color: col(i) });
+    if (S.spot) m.spot = [{ rings: spotRings(it), color: col(i) }];
     const h = S.hover[i],
       f = h && I.feat[1]?.get(h);
     if (f) m.paths.push({ rings: (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(p => p[0]), color: INK, w: 2 });
@@ -719,6 +734,7 @@ export function createStudio(app) {
       <div class="stctl stctl2"><div class="seg stview" role="group" aria-label="View"><button data-v="side" aria-pressed="${S.view === 'side'}">Side by side</button><button data-v="overlay" aria-pressed="${S.view === 'overlay'}"${ov ? '' : ' disabled title="Cities have no outline to lay over"'}>True size</button></div>
         ${S.view === 'side' ? `<label class="stsame"><input type="checkbox" id="stSame"${S.same ? ' checked' : ''}><span>Same scale</span></label>` : ''}
         ${pts ? `<label class="stsame"><input type="checkbox" id="stRings"${S.rings ? ' checked' : ''}><span>50 and 100 km rings</span></label>` : ''}
+        <label class="stsame"><input type="checkbox" id="stSpot"${S.spot ? ' checked' : ''}><span>Spotlight the places</span></label>
         <label class="stsame"><input type="checkbox" id="stPorts"${S.ports ? ' checked' : ''}><span>Sea ports</span></label>
         <span class="stsp"></span><div class="stleg" aria-label="Colour key">${legendHTML()}</div></div>
       <div class="stmaps ${S.view}">${[0, 1]
@@ -836,6 +852,7 @@ export function createStudio(app) {
       chk('stSame', 'same', true);
       chk('stRings', 'rings');
       chk('stPorts', 'ports');
+      chk('stSpot', 'spot');
       S.ro = new ResizeObserver(() => S && S.cv.length && (frame(), redraw()));
       S.ro.observe(panel.querySelector('.stmaps'));
       requestAnimationFrame(() => S && S.cv.length && (frame(), redraw()));
@@ -1159,6 +1176,44 @@ export function createStudio(app) {
     g.fillText(line, x, y);
     return y;
   }
+  // ---------- both places lit on the main map, everything else faded, zoomed to fit
+  async function spotOnMap(keys) {
+    const C = app.compare.parts(),
+      its = keys.map(k => C.item(k)).filter(Boolean).slice(0, 2);
+    if (!its.length) return;
+    await Promise.all([C.prep(), I.districts()]);
+    const temp = !S;
+    if (temp) S = { C, its };
+    const shapes = its.map((it, i) => ({ rings: spotRings(it), color: col(i) })),
+      boxes = its.map(boxOf),
+      b = [d3.min(boxes, q => q[0]), d3.min(boxes, q => q[1]), d3.max(boxes, q => q[2]), d3.max(boxes, q => q[3])];
+    if (temp) S = null;
+    else close(true);
+    app.setMode?.('explore');
+    I.setMarks?.(null);
+    I.setSpotMany({ shapes, keys: its.map(it => it.k) });
+    I.fitBounds(b[0], b[1], b[2], b[3], 0.18);
+    const root = $('insp') || document.body;
+    $('spotBar')?.remove();
+    root.insertAdjacentHTML(
+      'beforeend',
+      `<div class="spotbar" id="spotBar" role="status"><span class="sbn">${its.map((it, i) => `<i style="background:${col(i)}"></i><b>${esc(it.name)}</b>`).join('<em>and</em>')}</span><button class="pill" id="sbBack">Back to Compare studio</button><button class="pill" id="sbX" aria-label="Clear the spotlight">Clear</button></div>`,
+    );
+    const clear = () => {
+      I.setSpotMany(null);
+      $('spotBar')?.remove();
+      removeEventListener('keydown', esc1);
+      app.share.set(null);
+    };
+    const esc1 = e => e.key === 'Escape' && !document.querySelector('.studio') && clear();
+    addEventListener('keydown', esc1);
+    $('sbX').onclick = clear;
+    $('sbBack').onclick = () => {
+      clear();
+      open(its.map(it => it.k));
+    };
+    app.share.set({ spot: its.map(it => it.k).join(',') });
+  }
   async function open(keys, m = 'lit', view = 'side', tab = 'overview') {
     const C = app.compare.parts(),
       its = keys.map(k => C.item(k)).filter(Boolean).slice(0, 2);
@@ -1185,6 +1240,7 @@ export function createStudio(app) {
       same: true,
       rings: false,
       ports: true,
+      spot: true,
       mset: 'homes',
       open: null,
       hover: [0, 0],
@@ -1196,7 +1252,7 @@ export function createStudio(app) {
       'beforeend',
       `<div class="studio" id="studio" role="dialog" aria-modal="true" aria-label="Compare studio">
         <div class="stin">
-        <header class="sttop"><button class="pill" id="stBack">${svgIcon('M15 5l-7 7 7 7')}Back<span class="stlong"> to the map</span></button><h1>Compare studio</h1><span class="stsp"></span><button class="pill" id="stLink" aria-label="Copy link">${svgIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')}<span class="stlong">Copy link</span></button><button class="pill dark" id="stSave">${svgIcon('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}Save<span class="stlong"> as image</span></button></header>
+        <header class="sttop"><button class="pill" id="stBack">${svgIcon('M15 5l-7 7 7 7')}Back<span class="stlong"> to the map</span></button><h1>Compare studio</h1><span class="stsp"></span><button class="pill" id="stSpotMap" aria-label="Spotlight these places on the main map">${svgIcon('M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8')}<span class="stlong">Spotlight on map</span></button><button class="pill" id="stLink" aria-label="Copy link">${svgIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')}<span class="stlong">Copy link</span></button><button class="pill dark" id="stSave">${svgIcon('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}Save<span class="stlong"> as image</span></button></header>
         <section class="stmatch" aria-label="The two places"></section>
         <p class="stverdict" id="stVerdict" hidden></p>
         <div class="sttabs" role="tablist" aria-label="Compare views">${TABS.map(([k, n]) => `<button role="tab" id="sttab_${k}" data-t="${k}" aria-controls="stPanel" aria-selected="false" tabindex="-1">${n}</button>`).join('')}</div>
@@ -1209,6 +1265,7 @@ export function createStudio(app) {
     $('stBack').onclick = () => close();
     $('stLink').onclick = () => app.share.copy({ studio: S.its.map(it => it.k).join(','), m: S.m, v: S.view, t: S.tab }, $('stLink'));
     $('stSave').onclick = saveImage;
+    $('stSpotMap').onclick = () => spotOnMap(S.its.map(it => it.k));
     const tabs = [...P.querySelectorAll('.sttabs [role=tab]')];
     tabs.forEach((t, i) => {
       t.onclick = () => setTab(t.dataset.t);
@@ -1241,5 +1298,5 @@ export function createStudio(app) {
     S = null;
     if (!silent) app.share.set(null);
   }
-  return { open, close, isOpen: () => !!S };
+  return { open, close, isOpen: () => !!S, spotOnMap };
 }

@@ -91,7 +91,8 @@ export function createInspector(app) {
     return { vis, kmPx: 111 / T.k };
   }
   const TS = { style: 'soft', az: 315, drag: null };
-  let spot = null,
+  let spotMany = null, // several places lit together: { shapes: [{ rings, color }] }
+    spot = null,
     region = null; // spotlight: one state as its own canvas; region: a group of states drawn together   // terrain style and the direction the light comes from
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
     now = () => performance.now(),
@@ -130,6 +131,42 @@ export function createInspector(app) {
     }
     return p;
   };
+  // light up several shapes at once: everything else fades. Drawn on a separate layer so that overlapping
+  // shapes (a state and one of its districts) stay lit together.
+  let dimCv = null;
+  function dimOutside(g, T, W, H, o, shapes) {
+    const ps = shapes.map(sh => (sh.p ??= pathOf(sh.rings, true)));
+    dimCv ??= document.createElement('canvas');
+    const w = Math.round(W * o.s),
+      h = Math.round(H * o.s);
+    if (dimCv.width !== w || dimCv.height !== h) {
+      dimCv.width = w;
+      dimCv.height = h;
+    }
+    const d = dimCv.getContext('2d');
+    d.setTransform(1, 0, 0, 1, 0, 0);
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, w, h);
+    d.fillStyle = 'rgba(241,236,226,.84)';
+    d.fillRect(0, 0, w, h);
+    d.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
+    d.globalCompositeOperation = 'destination-out';
+    for (const p of ps) d.fill(p, 'evenodd');
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(dimCv, 0, 0);
+    g.setTransform(o.s * T.k, 0, 0, o.s * T.k, o.s * T.x, o.s * T.y);
+    g.shadowColor = 'rgba(43,38,32,.3)';
+    g.shadowBlur = 14 * o.s;
+    g.shadowOffsetY = 4 * o.s;
+    g.setLineDash([]);
+    shapes.forEach((sh, i) => {
+      g.lineWidth = 2.4 / T.k;
+      g.strokeStyle = sh.color || INK;
+      g.stroke(ps[i]);
+    });
+    g.restore();
+  }
   const polys = g =>
     !g
       ? []
@@ -670,6 +707,8 @@ export function createInspector(app) {
       g.setLineDash([]);
       g.stroke(sp);
       g.restore();
+    } else if (marks?.spot || (spotMany && !marks)) {
+      dimOutside(g, T, W, H, o, marks?.spot || spotMany.shapes);
     } else if (sel && !sel.lay && !marks && !o.print && fp(0, sel.id)) {
       const sp = fp(0, sel.id),
         v = new Path2D();
@@ -1951,6 +1990,11 @@ export function createInspector(app) {
       draw();
     },
     spot: () => spot,
+    setSpotMany: v => {
+      spotMany = v || null;
+      draw();
+    },
+    spotMany: () => spotMany,
     setRegion: r => {
       region = r;
       draw();
@@ -1986,13 +2030,13 @@ export function createInspector(app) {
     k: () => t.k,
     // draw the map into another canvas with its own marks (two-map compare), leaving this map's state alone
     renderWith: (g, T, W, H, o, m) => {
-      const keep = [marks, sel, hover, region, spot, measure];
+      const keep = [marks, sel, hover, region, spot, measure, spotMany];
       marks = m;
-      sel = hover = region = spot = measure = null;
+      sel = hover = region = spot = measure = spotMany = null;
       try {
         render(g, T, W, H, o);
       } finally {
-        [marks, sel, hover, region, spot, measure] = keep;
+        [marks, sel, hover, region, spot, measure, spotMany] = keep;
       }
     },
     infra: () => INF,
