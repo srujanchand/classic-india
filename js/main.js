@@ -25,6 +25,7 @@ import { createExplore } from './ui/explore.js';
 import { createUTs } from './ui/uts.js';
 import { createPrisms } from './ui/prisms.js';
 import { createRelief } from './ui/relief3d.js';
+import { createModel } from './ui/model.js';
 
 const $ = id => document.getElementById(id);
 const loadTxt = $('loadTxt'),
@@ -117,6 +118,7 @@ try {
   app.studio = createStudio(app);
   app.prisms = createPrisms(app);
   app.relief = createRelief(app);
+  app.model = createModel(app);
   createSearch(app);
   (window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => app.vfacts.preload(), { timeout: 2500 }); // facts and census after the first view
   // the name is the home button: back to the plain map of all India
@@ -143,6 +145,8 @@ try {
     await app.vfacts.preload();
     await app.sr.load(0);
     await app.studio.spotOnMap(h.get('spot').split(',').map(k => (/^\d+$/.test(k) ? +k : k)));
+  } else if (h.get('model')) {
+    await app.model.open(h.get('model'), { season: h.get('s'), time: h.get('t') == null ? NaN : +h.get('t'), place: h.get('p') });
   } else if (h.get('uts')) {
     await app.uts.open(h.get('uts'));
   } else if (h.get('matrix')) {
