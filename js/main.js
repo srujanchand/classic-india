@@ -29,6 +29,7 @@ import { createModel } from './ui/model.js';
 import { createCharts } from './ui/charts.js';
 import { createRanks } from './ui/ranks.js';
 import { createPlace } from './ui/place.js';
+import { createFarm } from './ui/farm.js';
 import { createWelcome } from './ui/welcome.js';
 
 const $ = id => document.getElementById(id);
@@ -126,6 +127,7 @@ try {
   app.model = createModel(app);
   app.charts = createCharts(app);
   app.place = createPlace(app);
+  app.farm = createFarm(app);
   // select a state and bring it into view
   app.goState = async id => {
     await app.sr.load(0);
@@ -163,6 +165,8 @@ try {
     await app.model.open(h.get('model'), { season: h.get('s'), time: h.get('t') == null ? NaN : +h.get('t'), place: h.get('p') });
   } else if (+h.get('place') && app.inspect.feat[0].get(+h.get('place'))) {
     await app.place.open(+h.get('place'));
+  } else if (h.get('farm')) {
+    await app.farm.open(h.get('farm'), h.get('crop'), h.get('lang'), h.get('tab'), h.get('field'));
   } else if (h.get('charts')) {
     await app.charts.open(+h.get('charts') || 0);
   } else if (h.get('uts')) {
