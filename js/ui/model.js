@@ -4,11 +4,11 @@
 import { esc } from '../core/stats.js';
 import { sunPos, snowLine } from '../core/sun.js';
 import { MODELS, SEASONS } from '../core/models.js';
+import { landmarks } from './landmarks.js';
 
-const EXT = 100, // the longer side of the state, in scene units
-  SHEETS = 24,
-  RISE = 21, // height of the tallest summit, in scene units
-  PW = 0.72,
+const HOUSE = ['#c96a4a', '#b9573f', '#d98a5e', '#5f7f95', '#8a9a7a'],
+  KIND = { temple: 'Temple', town: 'Town', peak: 'Mountain', park: 'National park', flowers: 'Meadow', dam: 'Dam', meet: 'Where two rivers meet', hills: 'Hill country', water: 'Backwaters', falls: 'Waterfall', beach: 'Beach', fort: 'Fort', monument: 'Monument', church: 'Church', lake: 'Lake', monastery: 'Monastery', pass: 'Mountain pass', palace: 'Palace', stupa: 'Stupa', bridge: 'Bridge', observatory: 'Observatory', garden: 'Garden', island: 'River island', festival: 'Festival', mosque: 'Shrine', gate: 'Gateway', railway: 'Railway', delta: 'Mangrove forest' },
+  EXT = 100, // the longer side of the state, in scene units
   BASE = 2.4;
 const GROUND = [
   [0, '#b9cf97'],
@@ -21,7 +21,6 @@ const GROUND = [
   [4700, '#c9b7a3'],
   [5500, '#b9aea6'],
 ];
-const TINT = { spring: ['#c8dc92', 0.28], monsoon: ['#4f9a58', 0.36], autumn: ['#d9a94e', 0.34], winter: ['#c9c3a0', 0.42] };
 const ICON = {
   back: '<path d="M14.5 5 7.5 12l7 7"/>',
   share: '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 12v7h14v-7"/>',
@@ -33,6 +32,9 @@ const ICON = {
   monsoon: '<path d="M7 14.5a4 4 0 0 1 .3-8 5.2 5.2 0 0 1 9.9 1.2 3.5 3.5 0 0 1-.2 6.8z" fill="#c9d6e3" stroke="#6f88a3"/><path d="M8.5 17.5 7.6 20M12.4 17.5l-.9 2.5M16.3 17.5l-.9 2.5" stroke="#3c86c4"/>',
   autumn: '<path d="M5 19C4 10 9 4.5 19.5 4.5 20 14.5 14.5 20 7 17.5" fill="#e29a3b" stroke="#a9641c"/><path d="M4 20.500C7.5 15 11 11.5 15 9" stroke="#a9641c"/>',
   winter: '<path d="M12 3v18M4.2 7.500l15.6 9M19.8 7.500l-15.6 9M9.7 4.7 12 7l2.3-2.300M9.7 19.3 12 17l2.3 2.3" stroke="#4a90c8"/>',
+  sun: '<circle cx="12" cy="12" r="4.2" fill="#ffc83d" stroke="#d99a1c"/><path d="M12 2.8v2.600M12 18.600v2.600M2.800 12h2.600M18.600 12h2.600M5.500 5.500l1.800 1.800M16.700 16.700l1.800 1.800M18.500 5.500l-1.800 1.800M7.300 16.700l-1.800 1.800" stroke="#d99a1c"/>',
+  bloom: '<g fill="#ffc21f" stroke="#d98f12" stroke-width="1"><circle cx="12" cy="6.500" r="3"/><circle cx="17.200" cy="10.300" r="3"/><circle cx="15.200" cy="16.400" r="3"/><circle cx="8.800" cy="16.400" r="3"/><circle cx="6.800" cy="10.300" r="3"/></g><circle cx="12" cy="12" r="2.700" fill="#e0554d" stroke="none"/>',
+  mist: '<circle cx="12" cy="8.500" r="3.600" fill="#ffe3a1" stroke="#d9a94e"/><path d="M3.500 14.500h17M6 18h12M9 21.200h6" stroke="#7ba6c4"/>',
   sky: '<path d="M7 17.500a4 4 0 0 1 .3-8 5.2 5.2 0 0 1 9.9 1.2 3.5 3.5 0 0 1-.2 6.800z"/>',
 };
 const svg = (k, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -44,11 +46,12 @@ export function createModel(app) {
   let T = null, // three.js
     R = null,
     M = null, // the model on screen
+    L3 = null, // landmark shapes
     host = null,
     raf = 0,
     back = null;
   const o = { key: 'uttarakhand', time: 570, season: 'autumn', sky: true, place: null };
-  const orb = { th: -24, ph: 40, d: 200, x: 0, z: 0 },
+  const orb = { th: -24, ph: 40, d: 200, x: 0, y: 4, z: 0 },
     vel = { th: 0, ph: 0 };
   let lite = false,
     ratio = 1,
@@ -64,6 +67,8 @@ export function createModel(app) {
   };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
     ease = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3),
+    seasons = (key = o.key) => MODELS[key].seasons || SEASONS,
+    rise = () => M?.cfg.rise || 21, // height of the tallest summit, in scene units
     smooth = (a, b, v) => ((v = clamp((v - a) / (b - a), 0, 1)), v * v * (3 - 2 * v));
   const segDist = (px, py, a, b) => {
     const dx = b[0] - a[0],
@@ -71,6 +76,7 @@ export function createModel(app) {
       t = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
     return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
   };
+  const idsOf = cfg => (cfg.states || [cfg.state]).map(n => app.D.names.indexOf(n) + 1);
   const breathe = () => new Promise(r => setTimeout(r, 0));
   function blur(src, w, h, r) {
     // three box blurs, close to a Gaussian
@@ -100,9 +106,19 @@ export function createModel(app) {
   // ---------- the land: heights, sheets and what is painted on them
   async function shape(cfg, extra) {
     await app.sr.load(0);
-    const id = app.D.names.indexOf(cfg.state) + 1,
-      g = app.inspect.feat[0].get(id).geometry,
-      rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat(),
+    const RISE = cfg.rise || 21,
+      SHEETS = cfg.sheets || 24,
+      PW = cfg.power || 0.72,
+      ids = idsOf(cfg),
+      rings = ids.flatMap(id => {
+        const g = app.inspect.feat[0].get(id).geometry;
+        return (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat();
+      }),
+      // several states together: only the outer line is cut, and the borders between them are drawn on top
+      own = new Set(ids),
+      has = g => own.has(g.properties.id),
+      outer = ids.length > 1 ? app.topo.mesh('states', (a, b) => (a === b ? has(a) : has(a) !== has(b))) : rings,
+      inner = ids.length > 1 ? app.topo.mesh('states', (a, b) => a !== b && has(a) && has(b)) : [],
       xs = rings.flat().map(p => p[0]),
       ys = rings.flat().map(p => p[1]),
       lo0 = d3.min(xs), lo1 = d3.max(xs), la0 = d3.min(ys), la1 = d3.max(ys),
@@ -126,8 +142,9 @@ export function createModel(app) {
     // distance to the state outline, exact close to the line, so the paper is cut along the true border
     const sd = new Float32Array(W * H).fill(4),
       inside = new Uint8Array(W * H),
-      R2 = rings.map(r => r.map(p => [px(X(p[0])), pz(Z(p[1]))]));
-    for (const r of R2)
+      cells = r => r.map(p => [px(X(p[0])), pz(Z(p[1]))]),
+      R2 = rings.map(cells);
+    for (const r of ids.length > 1 ? outer.map(cells) : R2)
       for (let i = 0; i + 1 < r.length; i++) {
         const a = r[i],
           b = r[i + 1];
@@ -166,21 +183,23 @@ export function createModel(app) {
     const kmc = S / cell, // cells per km
       rd = new Float32Array(W * H).fill(99);
     for (const l of lines) near(l.q, 9 * kmc, (i, d) => (rd[i] = Math.min(rd[i], d / kmc)));
-    for (let i = 0; i < W * H; i++) if (rd[i] < 9) E[i] -= Math.min(650, Math.max(0, E[i] - 400) * 0.36) * Math.exp(-((rd[i] / 3) ** 2));
+    for (let i = 0; i < W * H; i++) if (rd[i] < 9) E[i] -= Math.min(cfg.carve || 650, Math.max(0, E[i] - (cfg.carve ? 60 : 400)) * 0.36) * Math.exp(-((rd[i] / 3) ** 2));
     for (const [lo, la, h] of cfg.peaks) {
       const cx = px(X(lo)),
         cy = pz(Z(la)),
-        r = 13 * kmc;
+        r = (13 / Math.sqrt(cfg.slope || 1)) * kmc;
       for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, cy + r); y++)
         for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, cx + r); x++) {
-          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / kmc,
-            v = h - 60 * d - 300 * Math.pow(d, 0.85);
+          const an = cfg.ridges ? Math.atan2(y + 0.5 - cy, x + 0.5 - cx) : 0, // ridges, so that a summit is not a plain cone
+            d = (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / kmc) * (cfg.ridges ? 1 + cfg.ridges * (Math.sin(an * 3 + h) + 0.55 * Math.sin(an * 5 + h * 0.7)) : 1),
+            v = h - (60 * d + 300 * Math.pow(d, 0.85)) * (cfg.slope || 1);
           if (v > E[y * W + x]) E[y * W + x] = v;
         }
     }
     let mn = 1e9,
       mx = 0;
     for (let i = 0; i < W * H; i++) if (inside[i]) ((mn = Math.min(mn, E[i])), (mx = Math.max(mx, E[i])));
+    if (cfg.floor) mn = Math.max(mn, cfg.floor); // the few valleys below this lie flat on the lowest sheet
     const fmax = Math.pow(mx - mn, PW),
       f = h => (Math.pow(Math.max(0, h - mn), PW) / fmax) * SHEETS, // height as a number of sheets
       metres = k => mn + Math.pow((k / SHEETS) * fmax, 1 / PW),
@@ -220,18 +239,52 @@ export function createModel(app) {
       r.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](px(X(p[0])), pz(Z(p[1]))));
       c.fill();
     }
-    c.strokeStyle = '#0f0';
+    // fields and tea: small patches in the third channel, each with its own strength; tea runs in rows
+    const patchy = rnd(11);
+    for (const [lo, la, km, crop] of cfg.fields || []) {
+      const cx = px(X(lo)),
+        cy = pz(Z(la)),
+        rad = km * kmc,
+        tea = crop === 'tea',
+        q = Math.max(3, (tea ? 1.5 : 1.75) / cell);
+      c.save();
+      for (let y = -rad; y < rad; y += q)
+        for (let x = -rad; x < rad; x += q) {
+          const jx = x + (patchy() - 0.5) * q * 0.3,
+            jy = y + (patchy() - 0.5) * q * 0.3,
+            d = Math.hypot(jx, jy) / rad;
+          if (d > 1 || patchy() < 0.06 + Math.pow(d, 4) * 0.8) continue;
+          const v = patchy() < 0.5 && !tea ? 150 : 250; // two crops
+          c.fillStyle = `rgb(0,0,${v})`;
+          c.save();
+          c.translate(cx + jx, cy + jy);
+          c.rotate(tea ? 0.5 : 0.2);
+          if (tea) for (let k = 0; k < 2; k++) c.fillRect(-q * 0.48, -q * 0.46 + (k * q) / 2, q * 0.96, q * 0.34);
+          else c.fillRect(-q * 0.44, -q * 0.44, q * 0.88, q * 0.88);
+          c.restore();
+        }
+      c.restore();
+    }
+    c.fillStyle = c.strokeStyle = '#0f0';
+    for (const r of extra.lakes) {
+      c.beginPath();
+      r.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](px(X(p[0])), pz(Z(p[1]))));
+      c.fill();
+    }
     for (const l of lines) {
       c.lineWidth = (l.w * 0.62) / cell;
       c.beginPath();
       curve(l.q);
       c.stroke();
     }
-    c.lineWidth = 1.5 / cell;
-    c.beginPath();
-    curve((cfg.lake || []).map(p => [px(X(p[0])), pz(Z(p[1]))]));
-    c.stroke();
-    const [mx0, mz0] = [px(X(cfg.meadow[0])), pz(Z(cfg.meadow[1]))], // no ice painted on the flower meadow
+    for (const [w, pts] of cfg.waters || []) {
+      c.lineWidth = w / cell;
+      c.beginPath();
+      curve(pts.map(p => [px(X(p[0])), pz(Z(p[1]))]));
+      c.stroke();
+    }
+    const meadow = !cfg.fields && cfg.blooms?.[0]?.at, // no ice painted on the flower meadow
+      [mx0, mz0] = meadow ? [px(X(meadow[0])), pz(Z(meadow[1]))] : [-1e4, -1e4],
       im = c.getImageData(0, 0, W, H).data,
       glow = new Float32Array(W * H);
     for (const [, lo, la, n] of cfg.towns) {
@@ -248,15 +301,24 @@ export function createModel(app) {
       tx[i * 4 + 2] = im[i * 4 + 2] * clamp((Math.hypot((i % W) - mx0, ((i / W) | 0) - mz0) * cell - 2.2) / 0.8, 0, 1);
       tx[i * 4 + 3] = clamp(glow[i], 0, 1) * 255;
     }
+    // the sea: how far west the coast is on every row
+    const west = new Float32Array(H).fill(NaN);
+    if (cfg.sea === true) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside[y * W + x]) { west[y] = x; break; }
+    // or how far south it is in every column, between two longitudes
+    const south = new Float32Array(W).fill(NaN);
+    if (cfg.sea?.south) for (let x = 0; x < W; x++) if (lon(x) > cfg.sea.south[0] && lon(x) < cfg.sea.south[1]) for (let y = H - 1; y >= 0 && lat(y) < cfg.sea.south[2]; y--) if (inside[y * W + x]) { south[x] = y; break; }
     const at = (x, z) => clamp(Math.floor(pz(z)), 0, H - 1) * W + clamp(Math.floor(px(x)), 0, W - 1);
     return {
-      cfg, W, H, cell, hw, hh, X, Z, sheets, step, tx, mn, mx, cl, cb,
+      cfg, inner, W, H, cell, hw, hh, X, Z, sheets, step, tx, mn, mx, cl, cb, west, south, px, pz, S,
       at,
+      ll: (x, z) => ({ lo: cl + x / (111.32 * kx * S), la: cb - z / (111.32 * S) }),
       top: (x, z) => (Math.max(0, K[at(x, z)]) + 1) * step, // the paper surface under a point
       elev: (x, z) => E[at(x, z)],
       ok: (x, z, m = 0.6) => inside[at(x, z)] && sd[at(x, z)] * cell > m,
       wet: (x, z) => tx[at(x, z) * 4 + 1] > 40 || rd[at(x, z)] * S < 0.5,
-      ice: (x, z) => tx[at(x, z) * 4 + 2] > 100,
+      river: (x, z) => rd[at(x, z)], // km to the nearest river, up to 9
+      ice: (x, z) => !cfg.fields && tx[at(x, z) * 4 + 2] > 100,
+      field: (x, z) => !!cfg.fields && tx[at(x, z) * 4 + 2] > 60,
       // is the paper flat for r units around? then nothing stands half in the air
       flat: (x, z, r) => {
         const k = K[at(x, z)];
@@ -362,7 +424,7 @@ export function createModel(app) {
         .replace(
           '#include <common>',
           `#include <common>
-          uniform sampler2D uPaint; uniform float uElev, uSnow, uNight, uFlow, uIce; uniform vec3 uRiver; varying float vTop; varying vec2 vP;
+          uniform sampler2D uPaint; uniform float uElev, uSnow, uNight, uFlow, uIce, uFieldK, uSide; uniform vec3 uRiver, uField, uField2; varying float vTop; varying vec2 vP;
           float h21(vec2 p){ p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
           float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`,
         )
@@ -374,10 +436,11 @@ export function createModel(app) {
           float snow = smoothstep(-.5, .5, (uElev - uSnow) / 700. + (n - .5) * 1.5);
           float ice = pt.b * step(2600., uElev) * uIce;
           vec3 topc = mix(diffuseColor.rgb, vec3(.955, .967, .98), max(snow, ice * .92));
+          topc = mix(topc, mix(uField, uField2, smoothstep(.68, .74, pt.b)), smoothstep(.3, .5, pt.b) * uFieldK);
           float river = smoothstep(.25, .62, pt.g) * step(uFlow, uElev);
           topc = mix(topc, uRiver, river * (1. - snow * .35));
           topc *= pt.r / .86;
-          vec3 side = mix(mix(diffuseColor.rgb, vec3(.98, .965, .93), .62), vec3(.97, .975, .985), snow);
+          vec3 side = mix(mix(diffuseColor.rgb, vec3(.98, .965, .93), uSide), vec3(.97, .975, .985), snow);
           diffuseColor.rgb = mix(side, topc, vTop);`,
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .60, .24) * pt.a * uNight * .55 * vTop;`);
@@ -388,57 +451,42 @@ export function createModel(app) {
 
   // ---------- trees, houses, temples, clouds
   function trees(P, random) {
-    const pine = join([
-        [new T.CylinderGeometry(0.06, 0.07, 0.25, 5), '#7a5a41', mv(0, 0.12, 0)],
-        [new T.ConeGeometry(0.36, 0.5, 7), '#ffffff', mv(0, 0.45, 0)],
-        [new T.ConeGeometry(0.28, 0.44, 7), '#ffffff', mv(0, 0.72, 0)],
-        [new T.ConeGeometry(0.19, 0.4, 7), '#ffffff', mv(0, 0.98, 0)],
-      ]),
-      leaf = join([
-        [new T.CylinderGeometry(0.055, 0.07, 0.34, 5), '#7a5a41', mv(0, 0.17, 0)],
-        [new T.IcosahedronGeometry(0.33, 0), '#ffffff', mv(0, 0.55, 0, 1, 0.92)],
-        [new T.IcosahedronGeometry(0.21, 0), '#ffffff', mv(0.2, 0.42, 0.08)],
-      ]),
+    const kinds = P.cfg.trees,
       noise = blur(new Float32Array(P.W * P.H).map(() => random()), P.W, P.H, Math.max(2, Math.round(2.2 / P.cell))),
       want = lite ? 1300 : 3000,
-      A = [],
-      B = [];
-    for (let n = 0; n < want * 14 && A.length + B.length < want; n++) {
+      lists = kinds.map(() => []);
+    let got = 0;
+    for (let n = 0; n < want * (P.cfg.tries || 14) && got < want; n++) {
       const x = (random() * 2 - 1) * P.hw,
         z = (random() * 2 - 1) * P.hh;
-      if (!P.ok(x, z, 0.7) || P.wet(x, z) || P.ice(x, z) || P.tx[P.at(x, z) * 4 + 3] > 70 || !P.flat(x, z, 0.26)) continue;
+      if (!P.ok(x, z, P.cfg.edge || 0.7) || P.wet(x, z) || P.ice(x, z) || busy(P, x, z) || P.tx[P.at(x, z) * 4 + 3] > 70 || !P.flat(x, z, P.cfg.flat || (P.cfg.sea ? 0.14 : 0.26))) continue;
       const e = P.elev(x, z) + (random() - 0.5) * 300,
         patch = smooth(0.485, 0.53, noise[P.at(x, z)]);
-      const p = e < 330 ? 0.1 : e < 3000 ? 0.18 + 0.82 * patch : e < 3700 ? 0.4 * (1 - (e - 3000) / 700) : 0;
-      if (random() > p) continue;
-      (e > 900 + random() * 900 ? A : B).push({ x, z, y: P.top(x, z), e, s: 0.72 + random() * 0.6, r: random() * 6.28, q: random(), w: random() });
+      if (P.field(x, z) && n % 6) continue; // fields stay open, with a few trees along the edges
+      const c = P.ll(x, z);
+      const near = P.river(x, z);
+      if (random() > P.cfg.dens(e, patch, c, near)) continue;
+      const pick = random();
+      got++;
+      lists[kinds.findIndex(k => k.pick(e, pick, c, near))].push({ x, z, y: P.top(x, z), e, s: (0.72 + random() * 0.6) * (P.cfg.grow || 1), r: random() * 6.28, q: random(), w: random() });
     }
-    const make = (g, L) => {
-      const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), Math.max(1, L.length));
+    const make = (k, L) => {
+      const m = new T.InstancedMesh(L3.tree(k.g), new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: T.DoubleSide }), Math.max(1, L.length));
       m.castShadow = true;
       m.receiveShadow = !lite;
       m.userData.L = L;
       m.frustumCulled = false;
       return m;
     };
-    return [make(pine, A), make(leaf, B)];
+    return kinds.map((k, i) => make(k, lists[i]));
   }
+  const snowAt = k => seasons()[k].snow || snowLine(M.P.cb, seasons()[k].month); // metres
   function treeColour(kind, t) {
     const s = o.season,
       pick = a => a[Math.floor(t.q * a.length)];
-    if (snowLine(M.P.cb, SEASONS[s].month) < t.e - 250) return pick(['#e8eef1', '#dfe8ea', '#cfdcd9']);
-    if (kind === 'pine') {
-      if (s === 'spring' && t.e > 1400 && t.w < 0.34) return pick(['#d8433f', '#c93a3f', '#e25a4e']);
-      return pick(s === 'monsoon' ? ['#2f6b46', '#37754c', '#2b6242'] : s === 'winter' ? ['#4c7059', '#547861', '#456853'] : ['#3f7350', '#4a7f58', '#3a6b4b']);
-    }
-    return pick(
-      {
-        spring: ['#8fb95a', '#a3c768', '#7fae55'],
-        monsoon: ['#4c9a4e', '#5aa656', '#3f8c49'],
-        autumn: ['#d79a3c', '#c9823a', '#a9ab4c', '#8fa04a'],
-        winter: ['#a29a72', '#8f9568', '#b0a47e'],
-      }[s],
-    );
+    if (snowAt(s) < t.e - 250) return pick(['#e8eef1', '#dfe8ea', '#cfdcd9']);
+    if (kind.bloom?.season === s && t.e >= kind.bloom.from && t.w < kind.bloom.share) return pick(kind.bloom.col);
+    return pick(kind.col[s]);
   }
   function houses(P, random) {
     const w = 0.42,
@@ -466,7 +514,7 @@ export function createModel(app) {
           rr = Math.sqrt(random()) * r * (1 + t / (n * 26)),
           x = x0 + Math.cos(an) * rr,
           z = z0 + Math.sin(an) * rr;
-        if (!P.ok(x, z, 0.5) || P.wet(x, z) || !P.flat(x, z, 0.24) || mine.some(m => Math.hypot(m.x - x, m.z - z) < 0.56)) continue;
+        if (!P.ok(x, z, 0.5) || P.wet(x, z) || P.elev(x, z) > (P.cfg.homes || 1e4) || busy(P, x, z) || !P.flat(x, z, 0.24) || mine.some(m => Math.hypot(m.x - x, m.z - z) < 0.56)) continue;
         mine.push({ x, z, y: P.top(x, z), s: 0.85 + random() * 0.5, r: Math.floor(random() * 4) * 1.5708 + (random() - 0.5) * 0.5, q: random(), e: P.elev(x, z) });
       }
       L.push(...mine);
@@ -484,64 +532,270 @@ export function createModel(app) {
       Rf = make(roof, new T.MeshStandardMaterial({ roughness: 0.9, flatShading: true, side: T.DoubleSide }), true),
       Wi = make(win, new T.MeshStandardMaterial({ color: '#6f7d8c', emissive: '#ffbb55', emissiveIntensity: 0, roughness: 0.6 }), false),
       col = new T.Color();
-    L.forEach((t, i) => Rf.setColorAt(i, col.set(['#c96a4a', '#b9573f', '#d98a5e', '#5f7f95', '#8a9a7a'][Math.floor(t.q * 5)])));
+    L.forEach((t, i) => Rf.setColorAt(i, col.set((P.cfg.roofs || HOUSE)[Math.floor(t.q * 5)])));
     return [W, Rf, Wi];
+  }
+  const artOf = p => p.art || (p.kind === 'falls' ? 'falls' : '');
+  // where a place stands: a landmark near the edge moves the shortest way inland, until its whole base is on the paper
+  function spot(P, p) {
+    if (P.spots?.has(p.k)) return P.spots.get(p.k);
+    const x0 = P.X(p.lo) + (p.off?.[0] || 0),
+      z0 = P.Z(p.la) + (p.off?.[1] || 0),
+      base = (P.cfg.art || 1.15) * 1.05,
+      whole = (x, z) => [0, 1, 2, 3, 4, 5, 6, 7].every(i => P.ok(x + Math.cos(i * 0.785) * base, z + Math.sin(i * 0.785) * base, 0.05));
+    let at = [x0, z0];
+    if (P.cfg.art && artOf(p) && p.kind !== 'dam' && !whole(x0, z0))
+      search: for (let r = 0.2; r < 5; r += 0.2)
+        for (let a = 0; a < 6.28; a += 0.26)
+          if (whole(x0 + Math.cos(a) * r, z0 + Math.sin(a) * r)) {
+            at = [x0 + Math.cos(a) * r, z0 + Math.sin(a) * r];
+            break search;
+          }
+    if (P.cfg.art && p.kind === 'peak') {
+      // a summit on the border: stand on the highest paper close by
+      let best = P.ok(x0, z0, 0.3) ? P.top(x0, z0) : -1;
+      for (let r = 0.3; r < 2.5; r += 0.3)
+        for (let a = 0; a < 6.28; a += 0.4) {
+          const x = x0 + Math.cos(a) * r,
+            z = z0 + Math.sin(a) * r;
+          if (P.ok(x, z, 0.3) && P.top(x, z) > best + 0.01) ((best = P.top(x, z)), (at = [x, z]));
+        }
+    }
+    (P.spots ||= new Map()).set(p.k, at);
+    return at;
+  }
+  // nothing else grows where a landmark or a flower tower stands
+  function busy(P, x, z) {
+    if (!P.cfg.art) return false;
+    P.keep ||= [
+      ...P.cfg.places.filter(artOf).map(p => {
+        const [a, b] = spot(P, p),
+          t = ((P.cfg.view.wide[0] + 17) * Math.PI) / 180; // a little more room in front
+        return [a + Math.sin(t) * 0.5, b + Math.cos(t) * 0.5, 1.3 * P.cfg.art];
+      }),
+      ...(P.cfg.towers?.at || []).map(q => [P.X(q[0]), P.Z(q[1]), 1.1]),
+    ];
+    return P.keep.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2]);
   }
   function temples(P) {
     const g = new T.Group(),
-      stone = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true }),
-      box = (w, h, y, c, d = w) => [new T.BoxGeometry(w, h, d), c, mv(0, y + h / 2, 0)],
-      geo = join([
-        box(1.5, 0.14, 0, '#d8c7a8'),
-        box(1.25, 0.12, 0.14, '#e6d8bd'),
-        box(0.86, 0.46, 0.26, '#f3e7cf'),
-        box(0.94, 0.07, 0.72, '#cf6a4c'),
-        box(0.72, 0.24, 0.79, '#f3e7cf'),
-        box(0.6, 0.24, 1.03, '#eadbbd'),
-        box(0.47, 0.24, 1.27, '#f3e7cf'),
-        box(0.33, 0.22, 1.51, '#eadbbd'),
-        box(0.4, 0.07, 1.73, '#cf6a4c'),
-        [new T.SphereGeometry(0.11, 8, 6), '#e6b34a', mv(0, 1.88, 0)],
-        [new T.CylinderGeometry(0.018, 0.018, 0.75, 5), '#8a6a4a', mv(0.1, 2.1, 0)],
-        box(0.3, 0.36, 0.26, '#7b5b48', 0.9),
-      ]),
-      flagG = new T.BufferGeometry();
+      stone = (M.stone = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true, side: T.DoubleSide, emissive: '#ffc07a', emissiveIntensity: 0 })),
+      plain = stone.clone(),
+      flagG = new T.BufferGeometry(),
+      turn = ((P.cfg.view?.wide[0] ?? -22) * Math.PI) / 180, // landmarks face the first view
+      made = {};
     flagG.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0.55, -0.14, 0, 0, -0.3, 0], 3));
     flagG.computeVertexNormals();
     const flagM = new T.MeshStandardMaterial({ color: '#f0483e', side: T.DoubleSide, roughness: 0.8 });
-    for (const p of P.cfg.places.filter(p => p.kind === 'temple')) {
+    for (const p of P.cfg.places) {
+      const art = artOf(p);
+      if (!art) continue;
       const t = new T.Group(),
-        m = new T.Mesh(geo, stone),
-        f = new T.Mesh(flagG, flagM);
+        m = new T.Mesh((made[art] ||= L3.art(art)), p.kind === 'dam' || p.kind === 'falls' ? plain : stone),
+        [x, z] = spot(P, p);
       m.castShadow = m.receiveShadow = true;
-      f.position.set(0.11, 2.46, 0);
-      t.add(m, f);
-      const x = P.X(p.lo),
-        z = P.Z(p.la);
+      t.add(m);
+      if (art === 'shrine') {
+        const f = new T.Mesh(flagG, flagM);
+        f.position.set(0.11, 2.46, 0);
+        t.add(f);
+      }
+      if (art === 'lighthouse') {
+        // the lamp turns after dark
+        const cone = new T.ConeGeometry(1.5, 13, 20, 6, true),
+          far = cone.attributes.uv,
+          fade = new Float32Array(far.count * 3).map((_, i) => Math.pow(far.getY((i / 3) | 0), 1.6)); // the light thins out with distance
+        cone.setAttribute('color', new T.BufferAttribute(fade, 3));
+        cone.translate(0, -6.5, 0).rotateZ(Math.PI / 2 + 0.03);
+        const b = (M.beam = new T.Mesh(cone, new T.MeshBasicMaterial({ color: '#ffe6a3', vertexColors: true, blending: T.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })));
+        b.position.y = 2.1;
+        t.add(b);
+      }
       t.position.set(x, P.top(x, z), z);
-      t.rotation.y = 0.5;
-      t.scale.setScalar(1.05);
+      t.rotation.y = art === 'shrine' ? 0.5 : turn + (p.turn ?? 0.3);
+      t.userData.s = art === 'shrine' ? 1.05 : (p.size || 1) * (P.cfg.art || 1.15);
+      t.scale.setScalar(t.userData.s);
       g.add(t);
     }
     return g;
   }
+  // meadows and flower carpets, each for its own season
   function flowers(P, random) {
-    const x0 = P.X(P.cfg.meadow[0]),
-      z0 = P.Z(P.cfg.meadow[1]),
-      n = lite ? 90 : 170,
-      m = new T.InstancedMesh(new T.IcosahedronGeometry(0.1, 0), new T.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), n),
+    return (P.cfg.blooms || []).map(b => {
+      const x0 = P.X(b.at[0]),
+        z0 = P.Z(b.at[1]),
+        n = lite ? Math.round(b.n * 0.55) : b.n,
+        m = new T.InstancedMesh(new T.IcosahedronGeometry(0.1, 0), new T.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), n),
+        c = new T.Color(),
+        y0 = P.top(x0, z0);
+      m.userData = { L: [], season: b.season };
+      for (let i = 0; i < n; i++) {
+        const ring = b.ring && Math.floor(Math.sqrt(i / n) * b.col.length), // a pookalam: rings of one colour each
+          a = b.ring ? i * 2.39996 : random() * 6.283,
+          r = Math.sqrt(b.ring ? i / n : random()) * b.r,
+          x = x0 + Math.cos(a) * r * (b.ring ? 1 : 1.3),
+          z = z0 + Math.sin(a) * r;
+        m.userData.L.push({ x, z, y: (b.ring ? y0 : P.top(x, z)) + 0.06, s: P.ok(x, z, 0.2) ? (b.ring ? 1.25 : 0.8 + random() * 0.8) : 0, r: 0, e: 9000 });
+        m.setColorAt(i, c.set(b.col[b.ring ? ring : i % b.col.length]));
+      }
+      m.frustumCulled = false;
+      return m;
+    });
+  }
+  // the sea: three sheets of blue paper that follow the coast and rock slowly
+  function sea(P) {
+    const g = new T.Group();
+    if (P.cfg.sea?.south) return southSea(P, g);
+    if (!P.cfg.sea) return g;
+    const rows = [...P.west].map((x, y) => [x, y]).filter(r => !Number.isNaN(r[0])),
+      first = rows[0],
+      end = rows.at(-1),
+      soft = rows.map((r, i) => d3.mean(rows.slice(Math.max(0, i - 14), i + 15), q => q[0])),
+      wave = rnd(5)() * 6;
+    [[21, '#2f86ab', 0], [13.5, '#4fa6c4', 1], [6.5, '#86c9d6', 2], [1.5, '#f4e4bd', 3]].forEach(([w, colour, k]) => {
+      const pts = [],
+        cut = k * 5 - 8, // each sheet is a little shorter than the one below
+        edge = i => soft[i] - (w * (0.93 + 0.07 * Math.sin(i / 19 + k)) + (Math.sin(i / 8 + wave + k * 2) * 0.55 + Math.sin(i / 23 + k) * 0.8) * Math.min(1, w / 6)) / P.cell;
+      for (let i = 0; i < rows.length; i += 3) pts.push([edge(i), rows[i][1]]);
+      const s0 = -cut / P.cell / 2,
+        low = [];
+      // round the southern tip
+      for (let a = 0.15; a < 1.45; a += 0.1) low.push([end[0] + 3 / P.cell - (end[0] + 3 / P.cell - pts.at(-1)[0]) * Math.cos(a), end[1] + ((w * 0.42) / P.cell) * Math.sin(a) + s0 * 0]);
+      const inner = [];
+      for (let i = rows.length - 1; i >= 0; i -= 3) inner.push([Math.min(P.W - 3, rows[i][0] + 1.4 / P.cell), rows[i][1]]);
+      const ring = [...pts, ...low, ...inner, [first[0] + 1.4 / P.cell, first[1] - 0.2]];
+      if (d3.polygonArea(ring) < 0) ring.reverse();
+      ring.push(ring[0]);
+      const y1 = -BASE + 0.55 + k * 0.55 + (k > 2 ? 0.15 : 0),
+        m = new T.Mesh(sheetGeometry(P, [[ring]], -BASE, y1), new T.MeshStandardMaterial({ color: colour, roughness: 0.75 }));
+      m.receiveShadow = true;
+      m.castShadow = true;
+      m.userData = { k };
+      g.add(m);
+    });
+    g.userData.y = -BASE + 0.55 * 3;
+    return g;
+  }
+  // borders inside the model: small paper strips on the surface, white between states, red dashes for the lines of control
+  function borders(P) {
+    const L = [],
+      walk = (l, dash) => {
+        const q = l.map(p => [P.X(p[0]), P.Z(p[1])]),
+          st = 0.3;
+        let left = 0,
+          n = 0;
+        for (let i = 0; i + 1 < q.length; i++) {
+          const [a, b] = [q[i], q[i + 1]],
+            d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          for (; left < d; left += st, n++) {
+            const x = a[0] + ((b[0] - a[0]) * left) / d,
+              z = a[1] + ((b[1] - a[1]) * left) / d;
+            if ((!dash || n % 5 < 3) && P.ok(x, z, 0.12)) L.push([x, P.top(x, z) + 0.02, z, -Math.atan2(b[1] - a[1], b[0] - a[0]), dash]);
+          }
+          left -= d;
+        }
+      };
+    for (const l of P.inner) walk(l, 0);
+    if (P.cfg.control) for (const [, g] of app.D.defacto) for (const l of typeof g[0][0] === 'number' ? [g] : g) walk(l, 1);
+    const m = new T.InstancedMesh(new T.BoxGeometry(0.36, 0.05, 0.13), new T.MeshStandardMaterial({ roughness: 0.9 }), Math.max(1, L.length)),
       c = new T.Color();
-    m.userData.L = [];
-    for (let i = 0; i < n; i++) {
-      const a = random() * 6.283,
-        r = Math.sqrt(random()) * 2,
-        x = x0 + Math.cos(a) * r * 1.3,
-        z = z0 + Math.sin(a) * r;
-      m.userData.L.push({ x, z, y: P.top(x, z) + 0.06, s: P.ok(x, z, 0.2) ? 0.8 + random() * 0.8 : 0, r: 0, e: 9000 });
-      m.setColorAt(i, c.set(['#e8518d', '#f3b53b', '#8f5fd0', '#ffffff', '#ef6b4f', '#5b8fe0'][i % 6]));
-    }
+    L.forEach(([x, y, z, ry, red], i) => {
+      m.setMatrixAt(i, mv(x, y, z, 1, 1, 1, ry));
+      m.setColorAt(i, c.set(red ? '#9a2e18' : '#fffdf4'));
+    });
+    m.count = L.length;
+    m.receiveShadow = true;
     m.frustumCulled = false;
     return m;
+  }
+  // the same paper sea along a southern coast
+  function southSea(P, g) {
+    const cols = [...P.south].map((y, x) => [x, y]).filter(r => !Number.isNaN(r[1])),
+      soft = cols.map((r, i) => d3.max(cols.slice(Math.max(0, i - 10), i + 11), q => q[1])),
+      n = cols.length,
+      wave = rnd(5)() * 6;
+    [[17, '#2f86ab', 0], [11, '#4fa6c4', 1], [5.6, '#86c9d6', 2], [1.1, '#e9dcb4', 3]].forEach(([w, colour, k]) => {
+      const pts = [],
+        wide = (w * 0.55) / P.cell;
+      for (let i = 0; i < n; i += 3) {
+        const t = i / (n - 1),
+          bow = Math.pow(Math.sin(Math.PI * clamp(t * 0.94 + 0.03, 0, 1)), 0.45);
+        pts.push([cols[i][0] + (t - 0.5) * 2 * wide, soft[i] + ((w * (0.35 + 0.65 * bow) + (Math.sin(i / 8 + wave + k * 2) * 0.5 + Math.sin(i / 21 + k) * 0.7) * Math.min(1, w / 6)) * 1) / P.cell]);
+      }
+      const inner = [];
+      for (let i = n - 1; i >= 0; i -= 3) inner.push([cols[i][0], Math.max(3, cols[i][1] - 1.4 / P.cell)]);
+      const ring = [...pts, ...inner];
+      if (d3.polygonArea(ring) < 0) ring.reverse();
+      ring.push(ring[0]);
+      const m = new T.Mesh(sheetGeometry(P, [[ring]], -BASE, -BASE + 0.55 + k * 0.55 + (k > 2 ? 0.15 : 0)), new T.MeshStandardMaterial({ color: colour, roughness: 0.75 }));
+      m.receiveShadow = m.castShadow = true;
+      m.userData = { k };
+      g.add(m);
+    });
+    return g;
+  }
+  // boats, elephants, boulders and flower towers
+  function props(P, random) {
+    const g = new T.Group(),
+      cfg = P.cfg,
+      mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: T.DoubleSide }),
+      made = {},
+      put = (k, x, y, z, ry, s, u = {}) => {
+        const m = new T.Mesh((made[k] ||= L3.prop(k)), mat);
+        m.castShadow = m.receiveShadow = true;
+        m.position.set(x, y, z);
+        m.rotation.y = ry;
+        m.scale.setScalar(s);
+        m.userData = { s, x, y, z, ph: random() * 6.28, ...u };
+        g.add(m);
+      };
+    for (const [lo, la, ry] of cfg.houseboats || []) put('houseboat', P.X(lo), P.top(P.X(lo), P.Z(la)) + 0.02, P.Z(la), ry, 0.95, { float: 1 });
+    for (const [lo, la, ry] of cfg.snakeboats?.at || []) put('snakeboat', P.X(lo), P.top(P.X(lo), P.Z(la)) + 0.02, P.Z(la), ry, 1.05, { float: 1, season: cfg.snakeboats.season });
+    for (let i = 0; i < (cfg.sailboats || 0); i++) {
+      const row = Math.round(P.H * (0.08 + (i / cfg.sailboats) * 0.88)),
+        w = P.west[row],
+        off = [9, 15, 5, 12, 17, 8, 13][i % 7];
+      if (cfg.sea.south) {
+        const cols = [...P.south].map((y, x) => [x, y]).filter(r => !Number.isNaN(r[1])),
+          [x, y] = cols[Math.round(cols.length * (0.12 + (i / cfg.sailboats) * 0.8))],
+          o2 = [7, 12, 4, 9, 13][i % 5];
+        put('sail', x * P.cell - P.hw, -BASE + (o2 < 5 ? 1.65 : o2 < 10 ? 1.1 : 0.55) + 0.02, y * P.cell - P.hh + o2, 0.6 + random() * 1.4, 1.7, { float: 1, drift: 1 });
+      } else if (!Number.isNaN(w)) put('sail', w * P.cell - P.hw - off, -BASE + (off < 6 ? 1.65 : off < 13 ? 1.1 : 0.55) + 0.02, row * P.cell - P.hh, 0.6 + random() * 1.4, 1.7, { float: 1, drift: 1 });
+    }
+    for (const [lo, la] of cfg.elephants || [])
+      for (let i = 0; i < 3; i++) {
+        const x = P.X(lo) + [0, 1.1, 0.45][i],
+          z = P.Z(la) + [0, 0.25, 0.95][i];
+        if (P.ok(x, z, 0.4)) put('elephant', x, P.top(x, z), z, 0.5 + random() * 0.9, [1.15, 1, 0.68][i]);
+      }
+    for (const [lo, la, km] of cfg.rocks || [])
+      for (let i = 0, n = 0; i < 80 && n < 6; i++) {
+        const a = random() * 6.283,
+          r = Math.sqrt(random()) * km * P.S,
+          x = P.X(lo) + Math.cos(a) * r,
+          z = P.Z(la) + Math.sin(a) * r;
+        if (!P.ok(x, z, 1) || P.wet(x, z) || P.field(x, z) || busy(P, x, z) || !P.flat(x, z, 0.45) || P.tx[P.at(x, z) * 4 + 3] > 60) continue;
+        n++;
+        put('rocks', x, P.top(x, z) - 0.02, z, random() * 6, 0.75 + random() * 0.6);
+      }
+    // anything else: [what, lon, lat, turn, size, { float, season }]; a herd is several entries
+    for (const [k, lo, la, ry = 0, s = 1, u = {}] of cfg.things || []) {
+      let x = P.X(lo) + (u.dx || 0),
+        z = P.Z(la) + (u.dz || 0);
+      if (!u.float && !P.flat(x, z, 0.4))
+        near: for (let r = 0.2; r < 2.4; r += 0.2)
+          for (let a = 0; a < 6.28; a += 0.4) {
+            const x2 = x + Math.cos(a) * r,
+              z2 = z + Math.sin(a) * r;
+            if (P.ok(x2, z2, 0.4) && !P.wet(x2, z2) && P.flat(x2, z2, 0.4)) {
+              ((x = x2), (z = z2));
+              break near;
+            }
+          }
+      if (P.ok(x, z, 0.2)) put(k, x, P.top(x, z) + (u.float ? 0.03 : 0), z, ry, s, u);
+    }
+    for (const [lo, la] of cfg.towers?.at || []) put('tower', P.X(lo), P.top(P.X(lo), P.Z(la)), P.Z(la), 0, 1.15, { season: cfg.towers.season });
+    return g;
   }
   function clouds(random) {
     const g = new T.Group(),
@@ -555,7 +809,7 @@ export function createModel(app) {
       }
       const m = new T.Mesh(join(parts), mat);
       m.userData = { x: (random() * 2 - 1) * M.P.hw, v: 0.5 + random() * 0.5, on: i };
-      m.position.set(m.userData.x, RISE + 6 + random() * 5, (random() * 2 - 1) * M.P.hh * 0.85);
+      m.position.set(m.userData.x, rise() + 6 + (rise() < 15 ? 3 : 0) + random() * 5, (random() * 2 - 1) * M.P.hh * 0.85);
       m.rotation.y = (random() - 0.5) * 0.7;
       g.add(m);
     }
@@ -563,7 +817,7 @@ export function createModel(app) {
   }
   function falling(random, snow) {
     const n = snow ? (lite ? 450 : 900) : lite ? 500 : 1100,
-      top = RISE + 10,
+      top = rise() + 10,
       pos = [],
       sp = [],
       end = [];
@@ -607,6 +861,7 @@ export function createModel(app) {
   async function setup() {
     if (R) return;
     T = await import('three');
+    L3 = landmarks(T, join, mv);
     const cv = document.createElement('canvas');
     cv.className = 'mdlc';
     cv.tabIndex = 0;
@@ -625,6 +880,10 @@ export function createModel(app) {
       uNight: { value: 0 },
       uFlow: { value: 0 },
       uIce: { value: 1 },
+      uFieldK: { value: 0 },
+      uSide: { value: 0.62 },
+      uField2: { value: new T.Color('#c3d64e') },
+      uField: { value: new T.Color('#c3d64e') },
       uT: { value: 0 },
       uRiver: { value: new T.Color('#4fa3cf') },
     });
@@ -632,10 +891,13 @@ export function createModel(app) {
   }
   async function make(key) {
     const cfg = MODELS[key],
-      extra = await fetch(cfg.data).then(r => {
-        if (!r.ok) throw new Error('data');
-        return r.json();
-      }),
+      got = cfg.data
+        ? await fetch(cfg.data).then(r => {
+            if (!r.ok) throw new Error('data');
+            return r.json();
+          })
+        : {},
+      extra = { glaciers: [], lakes: [], ...got, rivers: [...(got.rivers || []), ...(cfg.rivers || [])] },
       P = await shape(cfg, extra),
       scene = new T.Scene(),
       cam = new T.PerspectiveCamera(26, 1, 1, 2000),
@@ -644,6 +906,7 @@ export function createModel(app) {
       random = rnd(20),
       world = new T.Group();
     M = { key, cfg, P, scene, cam, hemi, sun, world };
+    U.uIce.value = cfg.fields ? 0 : 1;
     scene.background = new T.Color('#eef1f4');
     sun.castShadow = true;
     sun.shadow.mapSize.set(lite ? 2048 : 4096, lite ? 2048 : 4096);
@@ -679,6 +942,9 @@ export function createModel(app) {
     M.houses = houses(P, random);
     M.temples = temples(P);
     M.flowers = flowers(P, random);
+    M.sea = sea(P);
+    M.lines = borders(P);
+    M.props = props(P, random);
     M.clouds = clouds(random);
     M.rain = falling(random, false);
     M.snow = falling(random, true);
@@ -693,11 +959,11 @@ export function createModel(app) {
     );
     M.pin.castShadow = true;
     M.pin.visible = false;
-    world.add(...M.trees, ...M.houses, M.temples, M.flowers, M.clouds, M.rain, M.snow, M.pin);
+    world.add(...M.trees, ...M.houses, M.temples, ...M.flowers, M.sea, M.lines, M.props, M.clouds, M.rain, M.snow, M.pin);
     M.spots = cfg.places.map(p => {
-      const x = P.X(p.lo),
-        z = P.Z(p.la);
-      return { ...p, x, z, y: P.top(x, z) + (p.kind === 'temple' ? 2.5 : 0.5) };
+      const [x, z] = spot(P, p),
+        art = artOf(p);
+      return { ...p, x, z, y: P.top(x, z) + (art ? L3.high(art) * (art === 'shrine' ? 1 : cfg.art || 1.15) : p.kind === 'water' ? 1.3 : 0.5) };
     });
   }
   function wipe() {
@@ -727,36 +993,41 @@ export function createModel(app) {
     });
     mesh.instanceMatrix.needsUpdate = true;
   }
-  const land = d3.scaleLinear(GROUND.map(g => g[0]), GROUND.map(g => g[1])).clamp(true);
+  const soil = cfg => d3.scaleLinear((cfg.ground || GROUND).map(g => g[0]), (cfg.ground || GROUND).map(g => g[1])).clamp(true);
   function season() {
-    const s = SEASONS[o.season],
-      [tint, k] = TINT[o.season],
+    const s = seasons()[o.season],
+      [tint, k] = s.tint,
+      land = soil(M.cfg),
       c = new T.Color();
-    U.uSnow.value = snowLine(M.P.cb, s.month);
+    U.uFieldK.value = s.patch?.[1] || 0;
+    U.uSide.value = M.cfg.side || 0.62;
+    if (s.patch) (U.uField.value.set(s.patch[0]), U.uField2.value.set(s.patch[2]));
+    U.uSnow.value = snowAt(o.season);
     for (const m of M.sheets) {
       const e = m.userData.s.m,
         green = 1 - smooth(2700, 3700, e);
       m.material.color.set(d3.interpolateRgb(land(e), tint)(k * green));
     }
     for (const [i, mesh] of M.trees.entries()) {
-      mesh.userData.L.forEach((t, j) => mesh.setColorAt(j, c.set(treeColour(i ? 'leaf' : 'pine', t))));
+      mesh.userData.L.forEach((t, j) => mesh.setColorAt(j, c.set(treeColour(M.cfg.trees[i], t))));
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    U.uRiver.value.set(o.season === 'monsoon' ? '#5b9dba' : '#4a9fce');
-    M.flowers.visible = o.season === 'monsoon';
+    U.uRiver.value.set(s.weather === 'rain' ? '#5b9dba' : '#4a9fce');
+    for (const f of M.flowers) f.visible = f.userData.season === o.season;
+    for (const p of M.props.children) p.visible = !p.userData.season || p.userData.season === o.season;
     sky();
     light();
   }
   function sky() {
     const on = o.sky && !M.growing,
-      n = o.season === 'monsoon' ? 9 : o.season === 'winter' ? 5 : 3;
-    M.rain.visible = on && o.season === 'monsoon';
-    M.snow.visible = on && o.season === 'winter';
+      { weather, clouds: n } = seasons()[o.season];
+    M.rain.visible = on && weather === 'rain';
+    M.snow.visible = on && weather === 'snow';
     M.clouds.visible = on;
     M.clouds.children.forEach(c => (c.visible = c.userData.on < n));
     kick();
   }
-  const dateAt = mins => Date.UTC(new Date().getFullYear(), SEASONS[o.season].month - 1, 15, 0, mins - 330); // India time is UTC + 5:30
+  const dateAt = mins => Date.UTC(new Date().getFullYear(), seasons()[o.season].month - 1, 15, 0, mins - 330); // India time is UTC + 5:30
   const SKY = d3.scaleLinear([-10, -3, 2, 9, 24], ['#1b2740', '#4a4f73', '#f2c6a9', '#f3e5d8', '#eef1f4']).clamp(true),
     SUN = d3.scaleLinear([-4, 1, 8, 25], ['#a9bfe8', '#ff9d62', '#ffd9ac', '#fff4e4']).clamp(true);
   function light() {
@@ -765,7 +1036,7 @@ export function createModel(app) {
       // after sunset the light comes from a moon, high in the south-east
       alt = (n > 0.5 ? 48 : Math.max(21, p.alt)) * (Math.PI / 180),
       az = (n > 0.5 ? 140 : p.az) * (Math.PI / 180),
-      grey = o.season === 'monsoon' && o.sky ? 0.72 : 1;
+      grey = seasons()[o.season].weather === 'rain' && o.sky ? 0.72 : 1;
     M.sun.position.set(Math.sin(az) * Math.cos(alt) * 200, Math.sin(alt) * 200, -Math.cos(az) * Math.cos(alt) * 200);
     M.sun.color.set(SUN(p.alt));
     // the light fades out and back in while it changes from sun to moon
@@ -775,6 +1046,8 @@ export function createModel(app) {
     M.hemi.intensity = 1.42 - 0.62 * n + (grey < 1 ? 0.18 : 0) + 0.3 * (1 - smooth(4, 22, p.alt)) * (1 - n);
     U.uNight.value = n;
     M.houses[2].material.emissiveIntensity = n * 2.2;
+    M.stone.emissiveIntensity = n * 0.13; // monuments are lit after dark
+    if (M.beam) M.beam.material.opacity = n * 0.34;
     M.houses[2].material.color.set(d3.interpolateRgb('#6f7d8c', '#ffcf7d')(n));
     M.floor.material.opacity = 0.17 + 0.16 * n - 0.06 * (1 - smooth(6, 26, p.alt)) * (1 - n);
     const bg = d3.color(SKY(p.alt));
@@ -818,8 +1091,15 @@ export function createModel(app) {
     };
     for (const m of M.trees) stand(m, pop(G.tree, 900));
     for (const m of M.houses) stand(m, pop(G.town, 500));
-    stand(M.flowers, () => 1);
-    M.temples.children.forEach((t, i) => t.scale.setScalar(Math.max(1e-4, 1.05 * pop(G.town + 200 + i * 110, 0)({ e: 0 }))));
+    for (const m of M.flowers) stand(m, pop(G.town + 700, 0));
+    M.temples.children.forEach((t, i) => t.scale.setScalar(Math.max(1e-4, t.userData.s * pop(G.town + 200 + i * 80, 0)({ e: 0 }))));
+    M.props.children.forEach((t, i) => t.scale.setScalar(Math.max(1e-4, t.userData.s * pop(G.town + 100 + (i % 12) * 70, 0)({ e: 0 }))));
+    M.lines.visible = ms > G.river;
+    M.sea.children.forEach((m, i) => {
+      const u = ease((ms - i * 160) / 900);
+      m.position.x = (u - 1) * 22;
+      m.visible = u > 0;
+    });
     const u = ease(ms / G.end),
       f = fit(null);
     Object.assign(orb, { ...f, th: M.th0 + (f.th - M.th0) * u, d: f.d * (1.16 - 0.16 * u) });
@@ -832,7 +1112,7 @@ export function createModel(app) {
     U.uFlow.value = 0;
     host.classList.remove('growing');
     sky();
-    say(SEASONS[o.season].note);
+    say(seasons()[o.season].note);
   }
 
   // ---------- camera
@@ -842,12 +1122,17 @@ export function createModel(app) {
       h = host.clientHeight || innerHeight,
       asp = w / Math.max(200, h - (phone() ? 230 : 150)),
       d = (EXT * 0.56) / Math.tan((13 * Math.PI) / 180) / Math.min(1.12, asp * (phone() ? 0.84 : 0.92));
-    return p ? { th: clamp(orb.th, -40, 40), ph: 36, d: clamp(d * 0.42, 70, 150), x: p.x, z: p.z } : { th: -22, ph: phone() ? 48 : 41, d, x: 0, z: 0 };
+    const v0 = home(d, w / h < 0.8);
+    return p ? { th: clamp(orb.th, v0.th - 40, v0.th + 40), ph: 36, d: clamp(d * 0.42, 70, 150), x: p.x, y: rise() * 0.18 + Math.max(0, p.y - rise() * 0.3) * 0.8, z: p.z } : v0;
+  }
+  function home(d, tall) {
+    const v = M.cfg.view?.[tall ? 'tall' : 'wide'];
+    return v ? { th: v[0], ph: v[1], d: d * v[2], x: v[3] || 0, y: rise() * 0.18, z: v[4] || 0 } : { th: -22, ph: phone() ? 48 : 41, d, x: 0, y: rise() * 0.18, z: 0 };
   }
   function place() {
     const th = (orb.th * Math.PI) / 180,
       ph = (orb.ph * Math.PI) / 180,
-      y = RISE * 0.18;
+      y = orb.y;
     M.cam.position.set(orb.x + Math.sin(th) * Math.cos(ph) * orb.d, y + Math.sin(ph) * orb.d, orb.z + Math.cos(th) * Math.cos(ph) * orb.d);
     M.cam.near = orb.d / 20;
     M.cam.far = orb.d * 6;
@@ -929,7 +1214,35 @@ export function createModel(app) {
         c.userData.x += c.userData.v * dt * 0.0011;
         if (c.userData.x > lim) c.userData.x = -lim;
         c.position.x = c.userData.x;
-        c.scale.setScalar(smooth(0, 12, lim - Math.abs(c.userData.x)) * 0.92 + 0.001);
+        c.userData.f = smooth(0, 12, lim - Math.abs(c.userData.x)) * 0.92 + 0.001;
+      }
+    }
+    // clouds between you and the chosen place step aside
+    if (M.clouds.visible) {
+      const a = M.cam.position,
+        d = [orb.x - a.x, orb.y - a.y, orb.z - a.z],
+        l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+      for (const c of M.clouds.children) {
+        const p = c.position,
+          t = clamp(((p.x - a.x) * d[0] + (p.y - a.y) * d[1] + (p.z - a.z) * d[2]) / l2, 0, 1),
+          off = o.place ? smooth(7, 13, Math.hypot(p.x - a.x - d[0] * t, p.y - a.y - d[1] * t, p.z - a.z - d[2] * t)) : 1;
+        c.scale.setScalar(Math.max(0.001, (c.userData.f ?? 0.92) * off));
+      }
+    }
+    if (!calm.matches && !M.growing) {
+      const s = now / 1000;
+      if (M.beam?.material.opacity) M.beam.rotation.y = s * 0.7;
+      if (o.sky) {
+        M.sea.children.forEach((m, i) => (m.position.x = i > 2 ? 0 : Math.sin(s * 0.5 + i * 1.7) * 0.28));
+        for (const b of M.props.children) {
+          const u = b.userData;
+          if (!u.float || !b.visible) continue;
+          b.position.y = u.y + Math.sin(s * 1.3 + u.ph) * 0.035;
+          b.rotation.z = Math.sin(s * 1.1 + u.ph) * 0.05;
+          const d = u.drift ? 1.3 : u.season ? 0.55 : 0.3;
+          b.position.x = u.x + Math.cos(b.rotation.y) * Math.sin(s * 0.12 + u.ph) * d;
+          b.position.z = u.z - Math.sin(b.rotation.y) * Math.sin(s * 0.12 + u.ph) * d;
+        }
       }
     }
     if (M.pin.visible) M.pin.position.y = M.pin.userData.y + (calm.matches ? 0 : Math.abs(Math.sin(now / 520)) * 0.5);
@@ -948,7 +1261,8 @@ export function createModel(app) {
       v = new T.Vector3(),
       used = [],
       low = $('mdBar').getBoundingClientRect().top,
-      rank = { temple: 0, peak: 0, flowers: 1, town: 2, dam: 3, meet: 3, park: 1 },
+      rank = { temple: 0, monument: 0, water: 0, peak: 0, flowers: 1, park: 1, fort: 1, hills: 1, town: 2, falls: 2, beach: 2, church: 2, dam: 3, meet: 3, lake: 0, monastery: 0, palace: 1, stupa: 1, pass: 1, bridge: 1, observatory: 1, garden: 1, island: 2, festival: 1, mosque: 1, gate: 1, railway: 1, delta: 1 },
+      head = $('mdTop').getBoundingClientRect().bottom + 12,
       order = [...M.spots.keys()].sort((a, b) => (M.spots[b].k === o.place) - (M.spots[a].k === o.place) || rank[M.spots[a].kind] - rank[M.spots[b].kind]);
     for (const i of order) {
       const s = M.spots[i],
@@ -958,7 +1272,7 @@ export function createModel(app) {
         y = ((1 - v.y) / 2) * h,
         half = (el._w ||= el.firstChild.offsetWidth) / 2 + 3,
         hit = used.some(u => Math.abs(u[0] - x) < u[2] + half && Math.abs(u[1] - y) < 34),
-        off = hit || v.z > 1 || x < half || x > w - half || y < 76 || y > low - 6;
+        off = hit || v.z > 1 || x < half || x > w - half || y < head || y > low - 6;
       el.classList.toggle('off', off);
       el.tabIndex = off ? -1 : 0;
       if (off) continue;
@@ -980,7 +1294,7 @@ export function createModel(app) {
     card.hidden = !p;
     if (p) {
       const i = M.spots.indexOf(p);
-      card.innerHTML = `<button class="x" data-a="shut" aria-label="Close">×</button><p class="mdk">${{ temple: 'Temple', town: 'Town', peak: 'Mountain', park: 'National park', flowers: 'Meadow', dam: 'Dam', meet: 'Where two rivers meet' }[p.kind]}</p><h3>${esc(p.n)}</h3>${p.h ? `<p class="mdh">${esc(p.h)}</p>` : ''}<p>${esc(p.t)}</p>${p.best && o.season !== p.best ? `<button class="pill" data-a="best">See it in the ${SEASONS[p.best].name.toLowerCase()}</button>` : ''}<div class="mdn"><button data-a="prev" aria-label="Previous place">${svg('back', 18)}</button><span>${i + 1} of ${M.spots.length}</span><button data-a="next" aria-label="Next place">${svg('back', 18)}</button></div>`;
+      card.innerHTML = `<button class="x" data-a="shut" aria-label="Close">×</button><p class="mdk">${KIND[p.kind]}${p.in ? ` · ${p.in}` : ''}</p><h3>${esc(p.n)}</h3>${p.h ? `<p class="mdh">${esc(p.h)}</p>` : ''}<p>${esc(p.t)}</p>${p.best && o.season !== p.best ? `<button class="pill" data-a="best">See it ${seasons()[p.best].see || `in the ${seasons()[p.best].name.toLowerCase()}`}</button>` : ''}<div class="mdn"><button data-a="prev" aria-label="Previous place">${svg('back', 18)}</button><span>${i + 1} of ${M.spots.length}</span><button data-a="next" aria-label="Next place">${svg('back', 18)}</button></div>`;
       card.scrollTop = 0;
       glide(fit(p));
     }
@@ -1083,15 +1397,16 @@ export function createModel(app) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', `${cfg.state}, paper model`);
+    const others = Object.entries(MODELS);
     el.innerHTML = `<div class="mdtags" id="mdTags"></div>
-      <header class="mdtop"><button class="mdb" id="mdBack" aria-label="Back to the map">${svg('back', 22)}</button><div class="mdname"><h2>${esc(cfg.state)}</h2><small>Paper model</small></div><span class="mdgap"></span><button class="mdb" id="mdInfo" aria-label="About this model" aria-expanded="false">${svg('info', 22)}</button><button class="mdb wide" id="mdShare" aria-label="Share" aria-expanded="false" aria-haspopup="true">${svg('share', 20)}<span>Share</span></button></header>
+      <header class="mdtop" id="mdTop"><button class="mdb" id="mdBack" aria-label="Back to the map">${svg('back', 22)}</button><div class="mdname"><h2 class="sr">${esc(cfg.state)}</h2><nav class="mdst" aria-label="Paper models">${others.map(([k, m]) => `<button data-m="${k}"${m === cfg ? ' aria-current="true"' : ''}>${esc(m.state)}</button>`).join('')}</nav></div><span class="mdgap"></span><button class="mdb" id="mdInfo" aria-label="About this model" aria-expanded="false">${svg('info', 22)}</button><button class="mdb wide" id="mdShare" aria-label="Share" aria-expanded="false" aria-haspopup="true">${svg('share', 20)}<span>Share</span></button></header>
       <div class="mdpop" id="mdPop" hidden></div>
       <div class="mdzoom" role="group" aria-label="Zoom"><button id="mdIn" aria-label="Zoom in">+</button><button id="mdOut" aria-label="Zoom out">−</button><button id="mdAll" aria-label="Show the whole model"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button></div>
       <aside class="mdcard" id="mdCard" aria-live="polite" hidden></aside>
       <p class="mdsay" id="mdSay" role="status"></p>
       <div class="mdbar" id="mdBar">
         <div class="mdday"><button class="mdplay" id="mdPlay" aria-pressed="false" aria-label="Play a whole day">${svg('play', 18)}</button><label class="mdt" id="mdT"><span class="sr">Time of day</span><input type="range" id="mdTime" min="0" max="1439" step="5" value="${o.time}"></label><output id="mdClock" for="mdTime"></output></div>
-        <div class="mdsea" role="group" aria-label="Season">${Object.entries(SEASONS).map(([k, s]) => `<button data-s="${k}" aria-pressed="${k === o.season}">${svg(k, 24)}<span>${s.name}</span></button>`).join('')}</div>
+        <div class="mdsea" role="group" aria-label="Season">${Object.entries(seasons()).map(([k, s]) => `<button data-s="${k}" aria-pressed="${k === o.season}">${svg(s.icon || k, 24)}<span>${s.name}</span></button>`).join('')}</div>
         <div class="mdmore"><button id="mdSky" aria-pressed="${o.sky}">${svg('sky', 24)}<span>Weather</span></button><button id="mdAgain">${svg('again', 24)}<span>Rebuild</span></button></div>
       </div>
       <div class="mdload" id="mdLoad" role="status"><i></i><i></i><i></i><i></i><p>Cutting the paper…</p></div>`;
@@ -1117,11 +1432,11 @@ export function createModel(app) {
     kick();
   }
   function setSeason(k) {
-    if (!SEASONS[k]) return;
+    if (!seasons()[k]) return;
     o.season = k;
     host.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === k)));
     season();
-    say(SEASONS[k].note);
+    say(seasons()[k].note);
     link();
   }
   function pop(kind) {
@@ -1135,16 +1450,16 @@ export function createModel(app) {
     el.innerHTML =
       kind === 'share'
         ? `<button data-a="copy">Copy the link</button><button data-a="photo">Save a picture</button>`
-        : `<h3>About this model</h3><p>${esc(M.cfg.intro)}</p><p>Each sheet is one step in height. Low steps are closer together than high ones, and heights are stretched so the land is easy to see.</p><p>The heights are averages over about 9 km, so you see the big shapes, not every ridge. Trees, houses and clouds are decoration. The snow line is an estimate for each season.</p><p class="note">Heights: Mapzen terrain. Outline: Survey of India, from DataMeet. Rivers and ice: Natural Earth, with three upper rivers drawn through the towns on their banks.</p>`;
+        : `<h3>About this model</h3><p>${esc(M.cfg.intro)}</p><p>Each sheet is one step in height. Low steps are closer together than high ones, and heights are stretched so the land is easy to see.</p><p>The heights are averages over about 9 km, so you see the big shapes, not every ridge. Trees, houses, fields, boats, animals and clouds are decoration, and landmarks are drawn much larger than life.${M.cfg.fields && !M.cfg.snowy ? '' : ' The snow line is an estimate for each season.'}</p><p class="note">Heights: Mapzen terrain. Outline: Survey of India, from DataMeet. ${esc(M.cfg.credit)}</p>`;
   }
   async function photo(btn) {
     // a postcard: the model on paper, with its name below
-    const was = { th: orb.th, ph: orb.ph, d: orb.d, x: orb.x, z: orb.z },
+    const was = { th: orb.th, ph: orb.ph, d: orb.d, x: orb.x, y: orb.y, z: orb.z },
       W = 1400,
       H = 1120,
       px = R.getPixelRatio();
     btn.textContent = 'Making it…';
-    if (!o.place) Object.assign(orb, { x: 0, z: 0, d: (EXT * 0.56) / Math.tan((13 * Math.PI) / 180) / 1.02 });
+    if (!o.place) Object.assign(orb, { x: M.cfg.view?.wide[3] || 0, y: rise() * 0.18, z: M.cfg.data ? 0 : M.cfg.view?.wide[4] || 0, d: ((EXT * 0.56) / Math.tan((13 * Math.PI) / 180) / 1.02) * (M.cfg.view?.wide[2] || 1) * (M.cfg.sea ? 1.12 : 1) });
     R.setPixelRatio(1);
     R.setSize(W, H, false);
     M.cam.clearViewOffset();
@@ -1164,7 +1479,7 @@ export function createModel(app) {
     g.fillText(p ? p.n : M.cfg.state, 60, 1274);
     g.fillStyle = '#63636b';
     g.font = '400 32px Inter, Helvetica, Arial, sans-serif';
-    g.fillText(`${p ? M.cfg.state + ' · ' : ''}${SEASONS[o.season].name}, ${clock(o.time)}`, 60, 1328);
+    g.fillText(`${p ? M.cfg.state + ' · ' : ''}${seasons()[o.season].name}, ${clock(o.time)}`, 60, 1328);
     g.textAlign = 'right';
     g.fillStyle = '#111113';
     g.font = '600 46px "EB Garamond", Georgia, serif';
@@ -1180,6 +1495,14 @@ export function createModel(app) {
   }
   function bind() {
     $('mdBack').onclick = close;
+    host.querySelector('.mdst').onclick = e => {
+      const k = e.target.closest('[data-m]')?.dataset.m;
+      if (!k || k === M.key) return;
+      const was = back;
+      close();
+      open(k).then(() => host?.querySelector(`[data-m=${k}]`)?.focus({ preventScroll: true }));
+      back = was;
+    };
     $('mdInfo').onclick = () => pop('info');
     $('mdShare').onclick = () => pop('share');
     $('mdPop').onclick = e => {
@@ -1263,8 +1586,9 @@ export function createModel(app) {
     if (!MODELS[key] || host) return;
     back = document.activeElement;
     o.key = key;
-    o.season = SEASONS[opt.season] ? opt.season : 'autumn';
-    o.time = Number.isFinite(opt.time) ? clamp(opt.time, 0, 1439) : 570;
+    const start = MODELS[key].start;
+    o.season = seasons()[opt.season] ? opt.season : start.season;
+    o.time = Number.isFinite(opt.time) ? clamp(opt.time, 0, 1439) : start.time;
     o.place = null;
     const el = (host = page(MODELS[key]));
     ($('app') || document.body).append(el);
@@ -1298,6 +1622,7 @@ export function createModel(app) {
       grown();
       pick(opt.place);
     } else grow();
+    host.querySelector('.mdst [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     link();
     kick();
   }
@@ -1322,7 +1647,7 @@ export function createModel(app) {
       dpr = Math.min(3, devicePixelRatio || 1);
     if (!cfg || !w) return;
     await app.sr.load(0);
-    const g = app.inspect.feat[0].get(app.D.names.indexOf(cfg.state) + 1),
+    const g = { type: 'FeatureCollection', features: idsOf(cfg).map(id => app.inspect.feat[0].get(id)) },
       n = 90,
       pr = d3.geoMercator().fitExtent([[w * 0.09, h * 0.16], [w * 0.91, h * 0.86]], g),
       ctx = cv.getContext('2d'),
@@ -1336,8 +1661,8 @@ export function createModel(app) {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) F[j * n + i] = app.hires.sample(...pr.invert([((i + 0.5) / n) * w, ((j + 0.5) / n) * h])) || 0;
-    const levels = [0, 450, 1000, 1700, 2400, 3100, 3900, 4700, 5500],
-      cols = ['#b9cf97', '#a3c388', '#8bb277', '#7da673', '#93af80', '#c9c6a0', '#dccdb4', '#eceae6', '#ffffff'],
+    const levels = cfg.ground ? cfg.ground.map(g => g[0]) : [0, 450, 1000, 1700, 2400, 3100, 3900, 4700, 5500],
+      cols = cfg.ground ? cfg.ground.map(g => g[1]) : ['#b9cf97', '#a3c388', '#8bb277', '#7da673', '#93af80', '#c9c6a0', '#dccdb4', '#eceae6', '#ffffff'],
       path = d3.geoPath(null, ctx),
       out = d3.geoPath(pr, ctx);
     levels.forEach((lv, k) => {
@@ -1367,13 +1692,20 @@ export function createModel(app) {
     open,
     close,
     picture,
-    has: name => Object.keys(MODELS).find(k => MODELS[k].state === name) || null,
+    all: () => Object.entries(MODELS).map(([k, m]) => [k, m.state]),
+    has: name => Object.keys(MODELS).find(k => MODELS[k].state === name || MODELS[k].states?.includes(name)) || null,
     isOpen: () => !!host,
     // for tests: jump past the building, then draw one frame
     now: () => {
       if (M?.growing) grown();
       last = 0;
       if (M) frame(performance.now());
+    },
+    // for the poster pictures: look from one exact place
+    aim: v => {
+      glideT = null;
+      Object.assign(orb, v);
+      kick();
     },
     // for tests: hold the building at one moment
     hold: ms => {

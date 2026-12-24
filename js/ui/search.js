@@ -1,4 +1,4 @@
-// Find a place or a fact: states and Union Territories, 2011 districts, towns, and the facts in Learn. Recent picks show when the box is empty.
+// Find a place or a fact: states and Union Territories, districts, towns, and the facts in Learn. Recent picks show when the box is empty.
 import { esc } from '../core/stats.js';
 
 export function createSearch(app) {

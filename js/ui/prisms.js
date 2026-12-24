@@ -42,32 +42,15 @@ export function createPrisms(app) {
     tour = null;
 
   // ---- metrics: [label, level(s), value(id), format, ramp, note]
-  const dArea = new Map();
-  async function districtArea() {
-    if (dArea.size) return dArea;
-    await app.sr.load(1);
-    const { geo } = app;
-    for (let i = 0; i < D.W * D.H; i++)
-      if (geo.isI(i) && !geo.isO(i)) {
-        const id = app.sr.idAt(1, geo.lonOf(i % D.W), geo.latOf((i / D.W) | 0));
-        if (id) dArea.set(id, (dArea.get(id) || 0) + geo.cellKm((i / D.W) | 0));
-      }
-    return dArea;
-  }
   const M = {
-    pop: [
-      'People (2011)',
-      [0, 1],
-      r => r?.pop,
-      people,
-      STOPS,
-    ],
-    density: ['People per km² (2011)', [0, 1], null, v => fmt(Math.round(v)), STOPS],
+    pop: ['People, 2026', [0], r => r?.pop, people, STOPS],
+    density: ['People per km², 2026', [0], null, v => fmt(Math.round(v)), STOPS],
     area: ['Land area (km²)', [0], null, v => fmt(v < 1000 ? Math.round(v) : Math.round(v / 100) * 100), STOPS_G],
-    lit: ['Can read and write (%)', [0, 1], r => r && (r.literate / r.pop) * 100, v => v.toFixed(0) + '%', STOPS_B],
-    sex: ['Women per 1,000 men', [0, 1], r => r && (r.female / r.male) * 1000, v => String(Math.round(v)), STOPS_B],
-    elec: ['Homes with electric light (%)', [0, 1], r => r?.elec, v => v.toFixed(0) + '%', rampFor('elec')],
-    toilet: ['Homes with a toilet (%)', [0, 1], r => r?.toilet, v => v.toFixed(0) + '%', rampFor('toilet')],
+    lit: ['Women who can read (%)', [0, 1], r => r?.lit, v => v.toFixed(0) + '%', STOPS_B],
+    school: ['Women with ten years of school (%)', [0, 1], r => r?.school, v => v.toFixed(0) + '%', STOPS_B],
+    sex: ['Women per 1,000 men', [0, 1], r => r?.sex, v => fmt(Math.round(v)), STOPS_B],
+    elec: ['Electricity at home (%)', [0, 1], r => r?.elec, v => v.toFixed(0) + '%', rampFor('elec')],
+    toilet: ['Improved toilet at home (%)', [0, 1], r => r?.toilet, v => v.toFixed(0) + '%', rampFor('toilet')],
     height: ['Average height (m)', [0], null, v => fmt(Math.round(v)) + ' m', STOPS_G],
     peak: ['Highest ground (m, 9 km average)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' m', STOPS_G],
     abroad: ['Border with other countries (km)', [0], null, v => fmt(Math.round(v / 10) * 10) + ' km', rampFor('abroad')],
@@ -75,17 +58,16 @@ export function createPrisms(app) {
   };
   async function compute() {
     const h = Hp(),
-      C = await h.loadCensus(),
+      C = await h.loadPeople(),
       ss = h.stateStats(),
       out = new Map(),
       m = M[metric];
     const ids = level ? [...I.feat[1].keys()] : [...I.feat[0].keys()];
-    if (level === 1) await districtArea();
     for (const id of ids) {
       let v;
       const r = C ? (level ? C.d.get(id) : C.s.get(id)) : null;
       if (metric === 'density')
-        v = r && (level ? dArea.get(id) : ss.get(id).area) ? r.pop / (level ? dArea.get(id) : ss.get(id).area) : NaN;
+        v = r && ss.get(id).area ? r.pop / ss.get(id).area : NaN;
       else if (metric === 'area') v = ss.get(id).area;
       else if (metric === 'height') v = ss.get(id).mean || 0;
       else if (metric === 'peak') v = ss.get(id).max;
@@ -96,10 +78,10 @@ export function createPrisms(app) {
     }
     // cap extreme outliers (Delhi, Chandigarh density) at the 97th percentile so the rest stays readable; the label still shows the true value
     const sorted = [...out.values()].sort((a, b) => a - b),
-      cap = metric === 'density' ? d3.quantile(sorted, level ? 0.97 : 0.9) : sorted.at(-1);
+      cap = metric === 'density' ? d3.quantile(sorted, 0.9) : sorted.at(-1);
     vals = out;
     maxV = cap || 1;
-    const lo = metric === 'lit' || metric === 'sex' || metric === 'elec' || metric === 'toilet' ? d3.quantile(sorted, 0.02) : 0;
+    const lo = metric === 'lit' || metric === 'school' || metric === 'sex' || metric === 'elec' || metric === 'toilet' ? d3.quantile(sorted, 0.02) : 0;
     const sc = d3.scaleLinear([lo, maxV], [0, 1]).clamp(true),
       rp = ramp(m[4]);
     col = v => rp(sc(v));
@@ -367,7 +349,7 @@ export function createPrisms(app) {
     const sorted = [...vals.values()].sort((a, b) => a - b),
       lo = sorted[0],
       hi = sorted.at(-1);
-    el.innerHTML = `<b>${esc(m[0])}</b><span class="lg" style="background:linear-gradient(90deg,${m[4].join(',')})"></span><span class="lr"><span>${m[3](lo ?? 0)}</span><span>${m[3](hi ?? 0)}</span></span><small>${level ? 'Districts' : 'States and union territories'}${metric === 'density' ? ' · tallest blocks capped so the rest stay readable' : ''}${['pop', 'density', 'lit', 'sex', 'elec', 'toilet'].includes(metric) ? ' · Census 2011' : ' · measured on this map'}</small>`;
+    el.innerHTML = `<b>${esc(m[0])}</b><span class="lg" style="background:linear-gradient(90deg,${m[4].join(',')})"></span><span class="lr"><span>${m[3](lo ?? 0)}</span><span>${m[3](hi ?? 0)}</span></span><small>${level ? 'Districts' : 'States and union territories'}${metric === 'density' ? ' · tallest blocks capped so the rest stay readable' : ''}${['pop', 'density'].includes(metric) ? ' · official projection' : ['lit', 'school', 'sex', 'elec', 'toilet'].includes(metric) ? ' · Family Health Survey, 2019–21' : ' · measured on this map'}</small>`;
   }
   function bind() {
     $('prM').onchange = e => setMetric(e.target.value);
@@ -386,7 +368,7 @@ export function createPrisms(app) {
             b.textContent = 'Districts';
           }
           level = lv;
-          if (!M[metric][1].includes(level)) metric = 'pop';
+          if (!M[metric][1].includes(level)) metric = 'lit';
           cur.clear();
           mountBar();
           await setMetric(metric, 1100);
@@ -408,7 +390,7 @@ export function createPrisms(app) {
     legend();
   }
   const TOUR = [
-    ['pop', -18, 52, 'Where people live: Uttar Pradesh towers over every other state, with about 20 crore people in 2011.'],
+    ['pop', -18, 52, 'Where people live: Uttar Pradesh towers over every other state, with about 24 crore people.'],
     [
       'density',
       -40,
@@ -416,12 +398,12 @@ export function createPrisms(app) {
       'Crowding: Bihar and West Bengal are the densest big states; Delhi and Chandigarh go off the scale and are capped.',
     ],
     ['area', 15, 50, 'Size alone: Rajasthan, Madhya Pradesh and Maharashtra lead.'],
-    ['lit', -25, 46, 'Reading and writing (all ages): Kerala stands tallest at 84%; Bihar is lowest at about 50%.'],
+    ['lit', -25, 46, 'Women who can read: Kerala and Lakshadweep stand tallest; Bihar is the lowest.'],
     [
       'toilet',
       25,
       55,
-      'Homes with a toilet in 2011: Kerala, Mizoram and Manipur near the top; Odisha, Jharkhand and Bihar under a quarter.',
+      'An improved toilet at home: Kerala and Lakshadweep lead; Bihar is the lowest.',
     ],
     ['height', -60, 60, 'Average height: the Himalayan states rise; the plains lie flat.'],
   ];
@@ -631,7 +613,7 @@ export function createPrisms(app) {
       mountBar();
       size();
       cur.clear();
-      await Hp().loadCensus();
+      await Hp().loadPeople();
       await app.sr.load(0);
       await setMetric(metric, 1400);
     },

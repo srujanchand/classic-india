@@ -1,5 +1,5 @@
 // Extras for the main map:
-//   - Shade districts by one measure (census, or reach and land from the city scores), with round legend breaks
+//   - Shade districts by one measure (homes and reading, or distances and land from the city scores), with round legend breaks
 //   - a card while the map is coloured: one plain sentence as the headline, the key as one bar (point at a colour to pick
 //     out those places), lowest and highest, the next map, Save image and Clear
 //   - a "what's here" strip: district, state, height, nearest town and distance to the sea under the pointer
@@ -21,17 +21,15 @@ export function createMapPlus(app) {
   const lensLabel = Object.fromEntries(DIMS.flatMap(d => d.subs.map(s => [s[0], [s[1], s[3]]])));
   // [key, group, short name, source]
   const MEAS = [
-    ['elec', 'Homes', 'Electric light', 'c'],
-    ['toilet', 'Homes', 'Toilet at home', 'c'],
-    ['lpg', 'Homes', 'Cooking gas', 'c'],
-    ['tap', 'Homes', 'Tap water', 'c'],
-    ['phone', 'Homes', 'Phone', 'c'],
-    ['lit', 'People', 'Can read and write', 'c'],
-    ['gap', 'People', 'Reading gap, men minus women', 'c'],
-    ['sex', 'People', 'Women per 1,000 men', 'c'],
-    ['dens', 'People', 'People per km²', 'c'],
-    ['pop', 'People', 'People', 'c'],
-    ['reach', 'Reach and land', 'People within 100 km', 'l'],
+    ['elec', 'Homes', 'Electricity', 'c'],
+    ['toilet', 'Homes', 'Good toilet', 'c'],
+    ['fuel', 'Homes', 'Clean cooking', 'c'],
+    ['water', 'Homes', 'Drinking water', 'c'],
+    ['cover', 'Homes', 'Health cover', 'c'],
+    ['dens', 'People', 'Crowding', 'p'],
+    ['lit', 'People', 'Women who can read', 'c'],
+    ['school', 'People', 'Ten years of school', 'c'],
+    ['sex', 'People', 'Women and men', 'c'],
     ['air', 'Reach and land', 'Distance to an airport', 'l'],
     ['port', 'Reach and land', 'Distance to a sea port', 'l'],
     ['rail', 'Reach and land', 'Railway per 1,000 km²', 'l'],
@@ -47,11 +45,12 @@ export function createMapPlus(app) {
   // what people can pick, by topic. The other measures still open from older links.
   const MENU = [
     ['Money', [['epc', 'Income per person'], ['egr', 'Growth per person'], ['eagri', 'Share from farming'], ['eind', 'Share from industry'], ['esvc', 'Share from services']]],
-    ['People', [['dens', 'Crowding'], ['lit', 'Reading'], ['sex', 'Women and men']]],
-    ['Homes', [['elec', 'Electric light'], ['toilet', 'Toilet at home'], ['lpg', 'Cooking gas'], ['tap', 'Tap water'], ['phone', 'Phone']]],
-    ['Travel', [['air', 'Nearest airport'], ['port', 'Nearest sea port'], ['reach', 'People nearby']]],
+    ['People', [['dens', 'Crowding'], ['lit', 'Women who can read'], ['school', 'Ten years of school'], ['sex', 'Women and men']]],
+    ['Homes', [['elec', 'Electricity'], ['toilet', 'Good toilet'], ['fuel', 'Clean cooking'], ['water', 'Drinking water'], ['cover', 'Health cover']]],
+    ['Travel', [['air', 'Nearest airport'], ['port', 'Nearest sea port']]],
   ];
-  const byKey = Object.fromEntries(MEAS.map(m => [m[0], m]));
+  const byKey = Object.fromEntries(MEAS.map(m => [m[0], m])),
+    OLD = { lpg: 'fuel', tap: 'water', phone: 'cover', gap: 'lit', pop: 'dens', reach: 'dens' }; // links from before some maps changed
   let cur = null;
 
   // ---------- the menu on the card (the Map style panel shows the same list)
@@ -81,18 +80,31 @@ export function createMapPlus(app) {
     }
     const C = app.compare.parts(),
       H = app.vfacts.helpers();
-    await Promise.all([C.prep(), I.districts(), app.sr.load(1), H.loadCensus()]);
+    if (byKey[k][3] === 'p') {
+      const P = await H.loadPeople(),
+        ss = H.stateStats(),
+        n = v => fmt(v < 1000 ? Math.round(v) : Math.round(v / 100) * 100);
+      return {
+        out: new Map([...P.s].map(([id, r]) => [id, r.pop / ss.get(id).area])),
+        f: n,
+        label: 'People per km², July 2026',
+        india: P.all.pop / H.TOTAL,
+        lay: 0,
+        city: id => H.UTS.includes(app.D.names[id - 1]),
+        src: 'People: official projection for 1 July 2026, National Commission on Population. Land: measured on this map',
+      };
+    }
+    await Promise.all([C.prep(), I.districts(), app.sr.load(1), H.loadPeople()]);
     const out = new Map();
     if (byKey[k][3] === 'c') {
       X.districts.forEach((d, i) => {
-        const r = d && H.CEN?.d.get(i + 1);
+        const r = d && H.PPL?.d.get(i + 1);
         if (!r) return;
-        const a = C.dLand.get(i + 1),
-          v = k === 'dens' ? (a ? r.pop / a.area : NaN) : C.DM[k][1](r);
+        const v = C.DM[k][1](r);
         if (Number.isFinite(v)) out.set(i + 1, v);
       });
-      const all = H.CEN?.all;
-      return { out, f: C.DM[k][2], label: C.DM[k][0], india: all ? (k === 'dens' ? all.pop / H.TOTAL : C.DM[k][1](all)) : NaN, src: 'Census of India 2011, district tables' };
+      const all = H.PPL?.all;
+      return { out, f: C.DM[k][2], label: C.DM[k][0], india: all ? C.DM[k][1](all) : NaN, src: 'National Family Health Survey, NFHS-5, 2019–21' + (['lit', 'school'].includes(k) ? ', women aged 15 to 49' : '') };
     }
     const L = await app.city.build();
     for (const q of L.peers.districts) {
@@ -100,7 +112,7 @@ export function createMapPlus(app) {
       if (Number.isFinite(v)) out.set(+q.k.slice(2), v);
     }
     const [label, f] = lensLabel[k];
-    return { out, f, label, india: L.india[k], src: k === 'urban' ? 'Natural Earth urban areas' : k === 'flat' ? 'the map’s elevation grid' : k === 'reach' ? 'Census of India 2011, spread over each district’s land' : k === 'air' ? 'OurAirports, airports in India with scheduled flights' : 'Natural Earth' };
+    return { out, f, label, india: L.india[k], src: k === 'urban' ? 'Natural Earth urban areas' : k === 'flat' ? 'the map’s elevation grid' : k === 'air' ? 'OurAirports, airports in India with scheduled flights' : 'Natural Earth' };
   }
   const ORDER = MENU.flatMap(m => m[1].map(q => q[0])),
     menuName = k => MENU.flatMap(m => m[1]).find(q => q[0] === k)?.[1] || byKey[k][2],
@@ -108,15 +120,58 @@ export function createMapPlus(app) {
   const placeName = (lay, id) => (lay === 0 ? app.D.names[id - 1] : app.compare.parts().dname(X.districts[id - 1][0], X.districts[id - 1][1]));
   // figures for one map, with its headline
   function story(r, k) {
-    const C = app.compare.parts(),
-      H = app.vfacts.helpers();
     return headline(k, {
       ...r,
       name: id => placeName(r.lay ?? 1, id),
-      weigh: () => [...r.out.keys()].map(id => [H.CEN?.d.get(id)?.pop || 0, C.dLand.get(id)?.area || 0]).filter(q => q[0] && q[1]),
     });
   }
-  const FACTS = { Money: 'Economy', People: 'People (2011)' },
+  // ---------- one or two notes on the map itself: why a place stands out. The figures come from the data; a note whose place
+  // is no longer the highest or lowest falls back to the plain figure.
+  const WHY = {
+    epc: { hi: ['Sikkim', c => `Sikkim has few people and many factories, which earn ${Math.round(c.ec('Sikkim').share.manuf)}% of its income`], lo: ['Bihar', c => `Bihar has ${Math.round(c.people('Bihar'))}% of India’s people but earns ${Math.round(c.income('Bihar'))}% of the income`] },
+    egr: { hi: ['Assam', c => `Assam grew fastest: ${c.hi} a year after inflation`], lo: ['Puducherry', c => `Puducherry hardly grew at all: ${c.lo} a year`] },
+    esdp: { hi: ['Maharashtra', c => `Maharashtra, with Mumbai, earns ${Math.round(c.income('Maharashtra'))}% of the income of all states`] },
+    eagri: { hi: ['Madhya Pradesh', c => `Farming matters most in Madhya Pradesh: ${c.hi} of its income`], lo: ['Delhi', c => `Delhi is a city, with almost no farming: ${c.lo}`] },
+    eind: { hi: ['Sikkim', c => `Sikkim: medicine factories and water power, ${c.hi} of its income`] },
+    esvc: { hi: ['Chandigarh', c => `Chandigarh is a city of offices and shops: ${c.hi}`], lo: ['Sikkim', () => 'Sikkim earns more from factories than from services'] },
+    dens: { hi: ['Bihar', c => `Bihar lies on the flat, fertile Ganga plain, full of villages`], lo: ['Arunachal Pradesh', c => `Arunachal Pradesh is steep and forested: about ${c.lo} people per km²`] },
+    lit: { hi: ['Kottayam', () => 'In Kottayam, Kerala, nearly every woman can read'], lo: ['Jhabua', c => `In Jhabua, Madhya Pradesh, only ${c.lo} of women can read`] },
+    school: { hi: ['Kottayam', () => 'Kerala leads: most women finish ten years of school'], lo: ['Pakur', c => `In Pakur, Jharkhand, only ${c.lo} of women do`] },
+    sex: { hi: ['Almora', c => `Many men from hill districts like Almora work elsewhere: ${c.hi} women per 1,000 men`], lo: ['Daman', c => `Daman’s factories draw men from other states: ${c.lo} women per 1,000 men`] },
+    elec: { lo: ['Sitapur', c => `Lowest: Sitapur, Uttar Pradesh, at ${c.lo}`] },
+    toilet: { hi: ['Malappuram', () => 'In Kerala nearly every home has one'], lo: ['Puruliya', c => `Lowest: Puruliya, West Bengal, at ${c.lo}`] },
+    fuel: { hi: ['Hyderabad', () => 'Cities like Hyderabad cook almost entirely with gas'], lo: ['West Khasi Hills', c => `In the West Khasi Hills most homes still burn wood: ${c.lo} use clean fuel`] },
+    water: { lo: ['Hailakandi', c => `Assam’s Barak Valley is far behind: ${c.lo} in Hailakandi`] },
+    cover: { hi: ['Barmer', () => 'Rajasthan’s health schemes reach most homes'], lo: ['South Andaman', c => `Hardly any homes in the Andamans: ${c.lo}`] },
+    air: { hi: [null, c => `Farthest from an airport: ${c.name}, ${c.hi}`] },
+    port: { hi: [null, c => `Farthest from a sea port: ${c.name}, ${c.hi}`] },
+  };
+  // prefer: the note's own place, if it is among the three at that end
+  function notesFor(k, r) {
+    const w = WHY[k];
+    if (!w) return [];
+    const lay = r.lay ?? 1,
+      raw = id => (lay === 0 ? app.D.names[id - 1] : X.districts[id - 1]?.[0]),
+      rows = [...r.out].filter(q => !r.city?.(q[0]) || k !== 'dens').sort((a, b) => b[1] - a[1]),
+      ec = n => app.econ?.stat?.(n),
+      sdp = app.econ?.ready() ? [...app.econ.values('esdp').values()].reduce((a, b) => a + b, 0) : NaN,
+      P = app.vfacts.helpers().PPL;
+    return ['hi', 'lo']
+      .map(e => {
+        if (!w[e]) return null;
+        const near = e === 'hi' ? rows.slice(0, 4) : rows.slice(-4).reverse(),
+          q = w[e][0] ? near.find(x => raw(x[0]) === w[e][0]) : near[0];
+        if (!q) return null;
+        const at = lay === 0 ? app.X.statePts[q[0] - 1] : X.districts[q[0] - 1].slice(2, 4);
+        return {
+          p: at,
+          id: q[0],
+          t: w[e][1]({ [e]: r.f(q[1]), name: placeName(lay, q[0]), ec, people: n => (P.s.get(app.D.names.indexOf(n) + 1).pop / P.all.pop) * 100, income: n => (ec(n).sdp / sdp) * 100 }),
+        };
+      })
+      .filter(Boolean);
+  }
+  const FACTS = { Money: 'Money', People: 'People', Homes: 'People' },
     topicName = k => MENU.find(m => m[1].some(q => q[0] === k))?.[0] || '';
   // The card folds to a small key when Learn or a place card is open, so it never covers India. It can also be folded by hand.
   const folded = () => {
@@ -144,6 +199,7 @@ export function createMapPlus(app) {
   addEventListener('resize', () => cur && foldButton());
   let turn = 0;
   async function set(k, quiet) {
+    k = OLD[k] || k;
     const my = ++turn,
       whole = I.atHome?.(); // the whole country is on screen: keep it whole beside the card
     if (!k || !byKey[k]) {
@@ -163,7 +219,8 @@ export function createMapPlus(app) {
     const r = await valuesFor(k);
     if (my !== turn) return; // another map was picked meanwhile
     const scale = niceScale([...r.out.values()], rampFor(k));
-    cur = { k, ...r, lay: r.lay ?? 1, scale, find: story(r, k), pin: null };
+    if (k === 'epc') await app.vfacts.helpers().loadPeople();
+    cur = { k, ...r, lay: r.lay ?? 1, scale, find: story(r, k), notes: notesFor(k, r), pin: null };
     paint(null);
     card();
     sync();
@@ -171,7 +228,7 @@ export function createMapPlus(app) {
     if (!quiet) app.share.set({ shade: k, ...atParam() });
   }
   // colour the map; only: one colour of the scale to pick out, the rest turn pale
-  const paint = only => I.setShade({ k: cur.k, vals: [...cur.out].map(([id, v]) => [id, cur.scale(v)]), raw: cur.out, f: cur.f, label: cur.label, lay: cur.lay, only, name: id => placeName(cur?.lay ?? 1, id) });
+  const paint = only => I.setShade({ k: cur.k, vals: [...cur.out].map(([id, v]) => [id, cur.scale(v)]), raw: cur.out, f: cur.f, label: cur.label, lay: cur.lay, only, notes: cur.notes, name: id => placeName(cur?.lay ?? 1, id) });
   const sync = () => {
     app.onShade?.(cur?.k || null);
   };
@@ -200,12 +257,12 @@ export function createMapPlus(app) {
       kind = cur.lay === 0 ? 'state' : 'district',
       [lo, hi] = ends(cur.out),
       i = ORDER.indexOf(cur.k),
-      dated = /\d{4}/.test(cur.label) || !/Census/.test(cur.src) ? '' : ', 2011',
-      showI = Number.isFinite(cur.india) && !['reach', 'pop', 'air', 'port'].includes(cur.k),
+      dated = /\d{4}/.test(cur.label) || !/Survey/.test(cur.src) ? '' : ', 2019–21',
+      showI = Number.isFinite(cur.india) && !['air', 'port'].includes(cur.k),
       missing = cur.out.size < (I.feat[cur.lay]?.size || 0),
       end = (t, q) => `<button class="shend" data-id="${q[0]}"><small>${t}</small><span>${esc(placeName(cur.lay, q[0]))}</span><b>${esc(cur.f(q[1]))}</b></button>`;
     el.innerHTML = `<div class="shtop"><label class="sr" for="shadeSel2">Colour the map by</label><select id="shadeSel2">${optionsHTML(cur.k)}</select><b class="shname">${esc(cur.label)}</b><button class="ib" id="shMin"></button><button class="ib" id="shX" aria-label="Clear the colours">${svg('M6 6l12 12M18 6L6 18')}</button></div>
-      <h2 tabindex="-1">${esc(cur.find)}</h2><p class="shsub">${esc(cur.label)}${dated}, by ${kind}</p>
+      <h2 tabindex="-1">${esc(cur.find)}</h2><p class="shsub">${esc(cur.label)}${dated}, by ${kind}</p>${cur.notes[0] ? `<p class="shwhy">${esc(cur.notes[0].t)}.</p>` : ''}
       <div class="shbar${showI ? ' has' : ''}">${showI ? `<span class="shin" style="left:${along(cur.india) * 100}%"><b>India ${esc(cur.f(cur.india))}</b></span>` : ''}<span class="shpt" id="shPt" hidden></span>
       <div class="shk" role="group" aria-label="Pick out places by colour">${items.map(([c, t]) => `<button data-c="${c}" style="--c:${c}" aria-pressed="false" aria-label="${esc(t)}: ${count(c)} ${kind}s"></button>`).join('')}</div>
       <span class="cbt" aria-hidden="true">${ticks(cur.scale, cur.f)
@@ -214,7 +271,7 @@ export function createMapPlus(app) {
       <p class="shnow" id="shNow" role="status"></p>
       <div class="shends">${['air', 'port'].includes(cur.k) ? end('Closest', lo) + end('Farthest', hi) : end('Lowest', lo) + end('Highest', hi)}</div>
       <div class="shfoot"><button class="ib" id="shPrev" aria-label="Previous map">${svg('M14.5 5l-7 7 7 7')}</button><button class="shnext" id="shNext"><small>Next</small> <span>${esc(menuName(ORDER[(i + 1) % ORDER.length]))}</span> ${svg('M9.5 5l7 7-7 7')}</button><button class="ib" id="shSave" aria-label="Save as a picture">${svg('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}</button></div>
-      ${FACTS[topicName(cur.k)] ? `<button class="shmore" id="shMore">Facts about ${topicName(cur.k).toLowerCase()}</button>` : ''}<details class="shsrc"><summary>Source</summary><p>${esc(cur.src)}.${cur.lay === 0 ? '' : ' 2011 district boundaries.'}${missing ? ' Striped places have no figures.' : ''}</p></details>`;
+      ${FACTS[topicName(cur.k)] ? `<button class="shmore" id="shMore">Facts about ${FACTS[topicName(cur.k)].toLowerCase()}</button>` : ''}<details class="shsrc"><summary>Source</summary><p>${esc(cur.src)}.${cur.lay === 0 ? '' : ' On an older set of 640 districts; one that has been split since shows the figure of the part that kept its name.'}${missing ? ' Striped places have no figures.' : ''}</p></details>`;
     $('shadeSel2').onchange = e => set(e.target.value || null);
     $('shX').onclick = () => set(null);
     $('shMin').onclick = () => {

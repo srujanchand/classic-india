@@ -130,6 +130,7 @@ export function createAround(app) {
     I.announce?.(x ? `${x.n}: ${x.km ? fmt(x.km) + ' km border with India' : 'across the sea'}` : 'Nine neighbours of India');
   }
   async function mount(el) {
+    if (app.mapplus?.current()) app.mapplus.set(null); // country colours and a data map would fight
     host = el;
     on = true;
     host.innerHTML = '<div class="lhead"><h2 class="ph">Neighbours</h2></div><p class="note">Loading…</p>';

@@ -24,21 +24,25 @@ export function createExplore(app) {
     facts = g => () => app.vfacts.openGroup(g);
   const WALL = [
     ['money', 'Money', '5 maps and facts', 'l', data('epc')],
-    ['people', 'People', '3 maps and facts', 'd', data('dens')],
+    ['people', 'People', '4 maps and facts', 'd', data('dens')],
     ['homes', 'Homes', '5 maps', 'l', data('elec')],
     ['travel', 'Getting around', '3 maps', 'd', data('air')],
-    ['land', 'Mountains and plains', 'Facts', 'd', facts('Land & height')],
-    ['water', 'Rivers', 'Facts', 'd', facts('Water & rivers')],
-    ['coast', 'Sea and coast', 'Facts', 'd', facts('Coasts & low land')],
+    ['land', 'Mountains and plains', 'Facts', 'd', facts('Land')],
+    ['water', 'Rivers', 'Facts', 'd', () => app.vfacts.showFact('rivers-that-leave-india', 'Water')],
+    ['coast', 'Sea and coast', 'Facts', 'd', () => app.vfacts.showFact('how-long-is-the-coast', 'Water')],
     ['neighbours', 'Neighbours', '9 countries', 'd', () => app.vfacts.openTab('around')],
-    ['paper', 'Uttarakhand in paper', '3D model', 'd', () => app.model.open('uttarakhand')],
     ['relief', 'India in 3D', 'Move the sun', 'l', () => app.alt.show('relief', true, (s => (s?.id ? (s.lay ? -s.id : s.id) : 0))(I.selected?.()))],
     ['islands', 'Islands and territories', 'All eight', 'd', () => app.uts.open('ut')],
     ['truesize', 'True size', 'Drag and compare', 'd', () => app.truesize.open()],
     ['matrix', 'Small maps', 'Side by side', 'd', () => app.matrix.open('homes')],
     ['story', 'A raindrop’s journey', 'Story', 'd', () => app.vfacts.openTab('story')],
   ];
-  menu.innerHTML = `<div class="wall">${WALL.map(([k, t, n, c]) => `<button class="pst ${c}" data-go="${k}"><img data-art="${k}" alt="" width="300" height="400" draggable="false"><span><b>${t}</b><small>${n}</small></span></button>`).join('')}</div>
+  // the paper models have a row of their own
+  const TOPICS = WALL.length;
+  for (const [k, name] of [['uttarakhand', 'Uttarakhand'], ['kerala', 'Kerala'], ['telangana', 'Telangana'], ['ladakh', 'Ladakh'], ['jammukashmir', 'Jammu & Kashmir'], ['uttarpradesh', 'Uttar Pradesh'], ['westbengal', 'West Bengal'], ['sevensisters', 'Seven Sisters']]) WALL.push([k === 'uttarakhand' ? 'paper' : k, name, '', 'd', () => app.model.open(k)]);
+  const tile = ([k, t, n, c]) => `<button class="pst ${c}" data-go="${k}"><img data-art="${k}" alt="" width="300" height="400" draggable="false"><span><b>${t}</b>${n ? `<small>${n}</small>` : ''}</span></button>`;
+  menu.innerHTML = `<div class="wall"><button class="chban" data-charts><svg viewBox="0 0 132 56" width="132" height="56" aria-hidden="true"><g fill="#6a4fc9"><circle cx="8" cy="10" r="4"/><circle cx="20" cy="10" r="4"/><circle cx="32" cy="10" r="4"/><circle cx="8" cy="23" r="4"/><circle cx="20" cy="23" r="4"/></g><g fill="#cacad0"><circle cx="32" cy="23" r="4"/><circle cx="8" cy="36" r="4"/><circle cx="20" cy="36" r="4"/><circle cx="32" cy="36" r="4"/></g><g fill="#1f7a4d"><rect x="50" y="8" width="7" height="40" rx="1.500"/><rect x="60" y="18" width="7" height="30" rx="1.500"/><rect x="70" y="26" width="7" height="22" rx="1.500"/><rect x="80" y="34" width="7" height="14" rx="1.500"/></g><path d="M96 47c10-2 14-6 20-16 4-7 8-16 14-23v39z" fill="#c9b98a" stroke="#5a4632"/></svg><span><b>India in 12 charts</b><small>A five-minute read: people, money, homes and land</small></span><i aria-hidden="true">Read</i></button>${WALL.slice(0, TOPICS).map(tile).join('')}</div>
+    <h2 class="wallh">India in paper <small>3D models that build themselves</small></h2><div class="wall paper">${WALL.slice(TOPICS).map(tile).join('')}</div>
     <div class="exuts"><h2 class="msh">Go to a Union Territory</h2><div class="picks">${UT.filter(([n]) => id(n)).map(([n, s]) => `<button class="pick" data-ut="${id(n)}">${s || n}</button>`).join('')}</div></div>`;
 
   // the pictures are drawn once, a few at a time, the first time the wall opens
@@ -51,7 +55,7 @@ export function createExplore(app) {
     for (const im of menu.querySelectorAll('[data-art]')) {
       const k = im.dataset.art;
       im.onload = () => im.classList.add('on');
-      im.src = has(k) ? poster(k, ctx) : 'img/uttarakhand.jpg';
+      im.src = has(k) ? poster(k, ctx) : `img/${k === 'paper' ? 'uttarakhand' : k}.jpg`;
       await new Promise(r => setTimeout(r, 0));
     }
   }
@@ -99,11 +103,11 @@ export function createExplore(app) {
   menu.addEventListener('keydown', e => {
     const all = [...menu.querySelectorAll('button')],
       i = all.indexOf(document.activeElement),
-      row = Math.max(1, all.filter(b => b.offsetTop === all[0].offsetTop && b.matches('.pst')).length),
+      row = Math.max(1, getComputedStyle(menu.querySelector('.wall')).gridTemplateColumns.split(' ').length),
       d = { ArrowDown: row, ArrowRight: 1, ArrowUp: -row, ArrowLeft: -1 }[e.key];
     if (d) {
       e.preventDefault();
-      all[(i + d + all.length) % all.length].focus();
+      all[(i + (i === 0 && d > 0 ? 1 : d) + all.length) % all.length].focus();
     }
   });
   addEventListener(
@@ -123,6 +127,7 @@ export function createExplore(app) {
     const b = e.target.closest('button');
     if (!b) return;
     set(false);
+    if ('charts' in b.dataset) return app.charts.open();
     if (b.dataset.go) {
       if (app.vfacts.isOpen()) app.setMode('explore');
       if (!['money', 'people', 'homes', 'travel'].includes(b.dataset.go) && app.mapplus.current()) app.mapplus.set(null);

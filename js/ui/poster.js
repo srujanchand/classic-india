@@ -66,7 +66,7 @@ export function createPoster(app) {
     const leg = [
       ['#18181b', 1.8, '', 'India (Survey of India outline)'],
       L().states && ['#55555e', 1.1, '6 2.5 1.2 2.5', 'State or territory'],
-      L().districts && ['#78644e', 0.6, '', 'District (2011 census)'],
+      L().districts && ['#78644e', 0.6, '', 'District'],
       L().rivers && ['#2f78a8', 1.6, '', 'River'],
       L().contours && ['#7a5634', 0.9, '', 'Contour, 1,000 m (thin: 100–750 m)'],
       L().relief && ['#2f78a8', 0.7, '', 'Sea depth: 200, 1,000–4,000 m'],
@@ -97,7 +97,7 @@ export function createPoster(app) {
     const nx = fx1 - 22 * s,
       ny = fy0 + 40 * s;
     o += `<g transform="translate(${nx},${ny})"><path d="M0 ${-22 * s} L${8 * s} ${10 * s} L0 ${4 * s} L${-8 * s} ${10 * s} Z" fill="#18181b"/><text y="${-27 * s}" text-anchor="middle" ${serif} font-weight="600" font-size="${14 * s}" fill="#18181b">N</text></g>`;
-    o += `<text x="${fx0}" y="${H - H * 0.025}" ${sans} font-size="${7.5 * s}" fill="#4b4b53">Outline: Survey of India. States: DataMeet. Districts: Census 2011 (DataMeet). Heights: averaged ~9 km grid. Rivers and lines of actual control: Natural Earth. Made with Classic India.</text>`;
+    o += `<text x="${fx0}" y="${H - H * 0.025}" ${sans} font-size="${7.5 * s}" fill="#4b4b53">Outline: Survey of India. States: DataMeet. Districts: DataMeet, an older set of 640. Heights: averaged ~9 km grid. Rivers and lines of actual control: Natural Earth. Made with Classic India.</text>`;
     return o;
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

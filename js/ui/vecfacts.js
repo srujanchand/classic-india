@@ -4,6 +4,7 @@
 import { niceScale, colourBar } from './matrix.js';
 import { fmt, esc, people } from '../core/stats.js';
 import { RAMPS, rampFor } from '../core/palette.js';
+import { share } from '../core/headline.js';
 
 export function createVecFacts(app) {
   const d3 = window.d3,
@@ -567,7 +568,7 @@ export function createVecFacts(app) {
         },
       },
       ...facts2(),
-      ...censusFacts(),
+      ...peopleFacts(),
       ...econFacts(),
       { h: 'Shape' },
       {
@@ -1034,8 +1035,8 @@ export function createVecFacts(app) {
       },
       {
         t: 'Districts on this map',
-        v: '641',
-        d: 'The districts here are from the 2011 Census, the last full count. States have created many more districts since; the next Census counts people in February 2027.',
+        v: '640',
+        d: 'States keep splitting districts, so there are well over 700 today. This map draws an older set of 640, because it is the newest one that fits India’s official outline.',
         go: () => {
           I.setLayer('districts', true);
           mark(null);
@@ -1129,49 +1130,80 @@ export function createVecFacts(app) {
     ];
   }
 
-  // ---- topics: eight groups, each fact in one place only. Facts told by the story (rain, rivers, floods) or by
+  // ---- topics: five groups, each fact in one place only. Facts told by the story (rain, rivers, floods) or by
   // Frontiers (the corridor, islands, the sea) are left out here so nothing is said twice.
-  const GROUPS = ['Size & shape', 'Land & height', 'Coasts & low land', 'Water & rivers', 'Borders & neighbours', 'People (2011)', 'States & cities', 'Economy'];
+  const GROUPS = ['Land', 'Water', 'People', 'Money', 'Borders'];
+  // [group, fact, new name]
   const PLAN = [
     [0, 'India’s area on this map', 'India’s area'],
     [0, 'North to south'],
     [0, 'West to east'],
     [0, 'The middle of India'],
     [0, 'One clock, two sunrises'],
-    [1, 'Low land and high land'],
-    [1, 'Highest and lowest states'],
-    [1, 'Farthest from the sea'],
-    [2, 'Within 100 km of the sea'],
-    [2, 'How long is the coast?'],
-    [2, 'Land in the lowest height step', 'Land barely above the sea'],
-    [2, 'The lowest big cities'],
-    [3, 'The river that crosses most states', 'The basin that spans most states'],
-    [3, 'Rivers that leave India'],
-    [3, 'Rivers that states share'],
-    [3, 'The Indus Waters Treaty'],
+    [0, 'Low land and high land'],
+    [0, 'Highest and lowest states'],
+    [0, 'Farthest from the sea'],
+    [1, 'How long is the coast?'],
+    [1, 'Within 100 km of the sea'],
+    [1, 'The lowest big cities'],
+    [1, 'Land in the lowest height step', 'Land barely above the sea'],
+    [1, 'The river that crosses most states', 'The basin that spans most states'],
+    [1, 'Rivers that leave India'],
+    [1, 'Rivers that states share'],
+    [1, 'The Indus Waters Treaty'],
+    [2, 'Where Indians live'],
+    [2, 'How crowded is India?'],
+    [2, 'Reading and writing'],
+    [2, 'The literacy gap'],
+    [2, 'Ten years of school'],
+    [2, 'Women online'],
+    [2, 'Homes today'],
+    [3, 'Richest and poorest, per person'],
+    [3, 'India’s income per person'],
+    [3, 'Fastest growing, per person'],
+    [3, 'The three biggest economies'],
+    [3, 'Where farming matters most'],
+    [3, 'Where services earn half or more'],
     [4, 'Seven land neighbours'],
     [4, 'States touching three countries'],
     [4, 'Land India claims, others hold'],
     [4, 'Most neighbours'],
     [4, 'Only one neighbour'],
-    [5, 'Where Indians live'],
-    [5, 'How crowded is India?'],
-    [5, 'Reading and writing'],
-    [5, 'The literacy gap'],
-    [5, 'Women per 1,000 men'],
-    [5, 'A toilet at home (2011)', 'Homes in 2011'],
-    [6, 'States and Union Territories'],
-    [6, 'The newest changes'],
-    [6, 'States made since 1960'],
-    [6, 'Neighbours’ capitals are close'],
-    [6, 'Farthest capital from Delhi'],
-    [7, 'Richest and poorest, per person'],
-    [7, 'India’s income per person'],
-    [7, 'Fastest growing, per person'],
-    [7, 'The three biggest economies'],
-    [7, 'Where farming matters most'],
-    [7, 'Where services earn half or more'],
+    [4, 'States and Union Territories'],
+    [4, 'The newest changes'],
+    [4, 'States made since 1960'],
+    [4, 'Neighbours’ capitals are close'],
+    [4, 'Farthest capital from Delhi'],
   ];
+  // the finding each fact opens with; facts whose finding depends on the figures carry their own (s)
+  const SAY = {
+    'indias-area': () => 'India is the seventh-largest country',
+    'north-to-south': () => 'India is a little longer than it is wide',
+    'west-to-east': () => 'India’s west and east are two hours of sun apart',
+    'the-middle-of-india': () => 'The middle of India is near Jabalpur',
+    'one-clock-two-sunrises': () => 'The east sees the sun long before the west',
+    'low-land-and-high-land': () => 'Nearly half of India is low land',
+    'highest-and-lowest-states': () => 'Ladakh is the highest place in India, on average',
+    'farthest-from-the-sea': () => 'Eastern Ladakh is the farthest from any sea',
+    'how-long-is-the-coast': () => 'India’s coast grew by almost half without gaining any land',
+    'within-100-km-of-the-sea': () => 'Only a seventh of India is close to the sea',
+    'the-lowest-big-cities': () => 'Chennai, Kolkata and Mumbai sit just above the sea',
+    'land-barely-above-the-sea': () => 'Gujarat has the most land barely above the sea',
+    'the-basin-that-spans-most-states': () => 'One river system drains 19 states and territories',
+    'rivers-that-leave-india': () => 'Eight big rivers leave India on their way to the sea',
+    'rivers-that-states-share': () => 'States share rivers, and argue over them',
+    'the-indus-waters-treaty': () => 'India and Pakistan divided six rivers in 1960',
+    'seven-land-neighbours': () => 'Bangladesh is India’s longest land border',
+    'states-touching-three-countries': () => 'Four states and territories touch three countries each',
+    'land-india-claims-others-hold': () => 'India claims land that Pakistan and China hold',
+    'most-neighbours': () => 'Uttar Pradesh touches nine states and territories',
+    'only-one-neighbour': () => 'Meghalaya and Sikkim each touch only one other state',
+    'states-and-union-territories': () => 'India has 28 states and 8 Union Territories',
+    'the-newest-changes': () => 'Telangana is the newest state, made in 2014',
+    'states-made-since-1960': x => `${x.v} of today’s 28 states were made since 1960`,
+    'neighbours-capitals-are-close': () => 'Islamabad is closer to Delhi than Chennai is',
+    'farthest-capital-from-delhi': () => 'Sri Vijaya Puram is the farthest capital from Delhi',
+  };
   let factsRaw = [];
   const slug = s =>
     s
@@ -1188,19 +1220,12 @@ export function createVecFacts(app) {
       factsRaw.push(x);
       byT.set(x.t, x);
     }
-    // one "Homes in 2011" fact instead of five
-    const home = ['Homes with electric light (2011)', 'A phone at home (2011)', 'A toilet at home (2011)', 'Treated tap water (2011)', 'Cooking with gas (2011)']
-      .map(t => byT.get(t))
-      .filter(Boolean);
     const B = GROUPS.map(() => []);
     for (const [g, t, rename] of PLAN) {
       const x = byT.get(t);
       if (!x) continue;
       const y = rename ? { ...x, t: rename, id: slug(rename) } : x;
-      if (t === 'A toilet at home (2011)' && home.length > 1) {
-        y.v = x.v.replace('about ', '') + ' toilets';
-        y.d = `In 2011: ${home.map(h => `${h.t.replace(' (2011)', '').replace('Homes with ', '').replace('A ', 'a ').toLowerCase()} ${h.v.replace('about ', '')}`).join(', ')}. The map shows toilets by district. All five have grown fast since; this is the 2011 starting point.`;
-      }
+      y.s ||= SAY[y.id]?.(y);
       B[g].push(y);
     }
     return B.flatMap((xs, k) => (xs.length ? [{ h: GROUPS[k] }, ...xs] : []));
@@ -1327,30 +1352,14 @@ export function createVecFacts(app) {
       coast: { label: 'Coastline', get: id => fcOf(id)?.coast || 0, fmt: v => fmt(Math.round(v / 10) * 10) + ' km' },
       border: { label: 'Border all round', get: id => fcOf(id)?.total || 0, fmt: v => fmt(Math.round(v / 10) * 10) + ' km', log: true },
       nb: { label: 'Neighbouring states', get: id => fcOf(id)?.share.length || 0, fmt: v => String(Math.round(v)) },
-      ...(CEN
+      ...(PPL
         ? {
-            pop: {
-              label: 'People (2011)',
-              get: id => CEN.s.get(id)?.pop || 0,
-              fmt: people,
-              log: true,
-            },
-            density: {
-              label: 'People per km² (2011)',
-              get: id => (CEN.s.get(id)?.pop || 0) / (S(id).area || 1),
-              fmt: v => fmt(Math.round(v)),
-              log: true,
-            },
-            lit: {
-              label: 'Can read and write (2011)',
-              get: id => (CEN.s.get(id) ? RATE.lit(CEN.s.get(id)) : 0),
-              fmt: v => Math.round(v) + '%',
-            },
-            sex: {
-              label: 'Women per 1,000 men (2011)',
-              get: id => (CEN.s.get(id) ? RATE.sex(CEN.s.get(id)) : 0),
-              fmt: v => String(Math.round(v)),
-            },
+            pop: { label: 'People, 2026', get: id => PPL.s.get(id)?.pop || 0, fmt: people, log: true },
+            density: { label: 'People per km², 2026', get: crowd, fmt: v => fmt(Math.round(v)), log: true },
+            lit: { label: 'Women who can read', get: id => PPL.s.get(id)?.lit || 0, fmt: v => Math.round(v) + '%' },
+            school: { label: 'Women with ten years of school', get: id => PPL.s.get(id)?.school || 0, fmt: v => Math.round(v) + '%' },
+            net: { label: 'Women who have used the internet', get: id => PPL.s.get(id)?.net || 0, fmt: v => Math.round(v) + '%' },
+            toilet: { label: 'An improved toilet at home', get: id => PPL.s.get(id)?.toilet || 0, fmt: v => Math.round(v) + '%' },
           }
         : {}),
       sea10: {
@@ -1495,45 +1504,45 @@ export function createVecFacts(app) {
     $('stNext') && ($('stNext').onclick = () => go(1));
   }
 
-  // ---- Census 2011: people, reading and writing, women per 1,000 men, and homes (data/census2011.json)
-  let CEN = null;
-  const loadCensus = () =>
-    CEN
-      ? Promise.resolve(CEN)
-      : fetch('data/census2011.json')
+  // ---- people and homes (data/people.json): state populations are the official projection for July 2026; homes, reading
+  // and health cover come from the National Family Health Survey, 2019-21
+  let PPL = null;
+  const loadPeople = () =>
+    PPL
+      ? Promise.resolve(PPL)
+      : fetch('data/people.json')
           .then(r => r.json())
           .then(j => {
             const row = v => Object.fromEntries(j.fields.map((k, i) => [k, v[i]]));
-            CEN = {
+            PPL = {
               src: j.source,
               d: new Map(Object.entries(j.districts).map(([k, v]) => [+k, row(v)])),
               s: new Map(Object.entries(j.states).map(([k, v]) => [+k, row(v)])),
               all: row(j.india),
             };
-            return CEN;
+            return PPL;
           })
           .catch(() => null);
-  const dKm2 = id => X.districts[id - 1]?.[4] || 0,
-    dName = id => X.districts[id - 1]?.[0] || '',
+  const dName = id => X.districts[id - 1]?.[0] || '',
     dState = id => D.names[(X.districts[id - 1]?.[1] || 1) - 1];
   const RATE = {
-    lit: r => (r.literate / r.pop) * 100,
-    gap: r => (r.litM / r.male - r.litF / r.female) * 100,
-    sex: r => (r.female / r.male) * 1000,
+    lit: r => r.lit,
+    school: r => r.school,
+    sex: r => r.sex,
     elec: r => r.elec,
     toilet: r => r.toilet,
-    lpg: r => r.lpg,
-    tap: r => r.tap,
-    phone: r => r.phone,
-  }; // home rates are already percentages of households
+    fuel: r => r.fuel,
+    water: r => r.water,
+    cover: r => r.cover,
+  };
   const SEXC = ['#a33a22', '#d98a6a', '#efd9c8', '#cfdcea', '#2a64a8'],
-    SEXT = [850, 900, 950, 1000];
+    SEXT = [900, 950, 1000, 1050];
   // a coloured district map in five steps; each step holds about a fifth of the districts (sex ratio: fixed steps around 1,000)
   async function choro(key, opt = {}) {
     await I.districts();
-    const C = await loadCensus();
+    const C = await loadPeople();
     if (!C) return;
-    const fn = key === 'density' ? (r, id) => (dKm2(id) ? r.pop / dKm2(id) : NaN) : RATE[key];
+    const fn = RATE[key];
     const vals = [...C.d]
         .filter(([id]) => !opt.state || X.districts[id - 1]?.[1] === opt.state)
         .map(([id, r]) => [id, fn(r, id)])
@@ -1557,13 +1566,11 @@ export function createVecFacts(app) {
     return { vals, col, f1 };
   }
   function spikes() {
-    if (!CEN) return;
-    const mx = d3.max([...CEN.d.values()], r => r.pop);
+    if (!PPL) return;
+    const mx = d3.max([...PPL.s.values()], r => r.pop);
     I.setMarks({
-      spikes: [...CEN.d]
-        .filter(([id]) => X.districts[id - 1]?.[2])
-        .map(([id, r]) => [X.districts[id - 1][2], X.districts[id - 1][3], 6 + (84 * r.pop) / mx]),
-      legend: [['rgba(240,72,62,.6)', 'Spike height: people in each district, 2011']],
+      spikes: [...PPL.s].filter(([id]) => X.statePts[id - 1]).map(([id, r]) => [X.statePts[id - 1][0], X.statePts[id - 1][1], 6 + (110 * r.pop) / mx]),
+      legend: [['rgba(240,72,62,.6)', 'Spike height: people in each state, 2026']],
     });
     ALL();
   }
@@ -1591,21 +1598,24 @@ export function createVecFacts(app) {
       iv = ec.india(ec.Y),
       i0 = ec.india(2012);
     return [
-      { h: 'Economy' },
+      { h: 'Money' },
       {
         t: 'Richest and poorest, per person',
+        s: `${nm(pc[0][0])} earns ${['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][Math.round(pc[0][1] / pc[pc.length - 1][1])] || Math.round(pc[0][1] / pc[pc.length - 1][1])} times what ${nm(pc[pc.length - 1][0])} does, per person`,
         v: `${(pc[0][1] / pc[pc.length - 1][1]).toFixed(1)}×`,
         d: `In ${y}, income per person was ${ec.rs(pc[0][1])} in ${nm(pc[0][0])} and ${ec.rs(pc[pc.length - 1][1])} in ${nm(pc[pc.length - 1][0])}. Among the big states, ${nm(big[0][0])} leads with ${ec.rs(big[0][1])}. Income here is Net State Domestic Product divided by people.`,
         go: shade('epc'),
       },
       {
         t: 'India’s income per person',
+        s: `Incomes grew about ${ec.indiaG5(ec.Y).toFixed(0)}% a year after inflation`,
         v: ec.rs(iv),
         d: `National income per person in ${y}, up from ${ec.rs(i0)} in 2011-12 in rupees of each year. After inflation it grew about ${ec.indiaG5(ec.Y).toFixed(1)}% a year over the last five years.`,
         go: shade('epc'),
       },
       {
         t: 'Fastest growing, per person',
+        s: `Incomes grew fastest in ${nm(gr[0][0])}`,
         v: `${gr[0][1].toFixed(1)}%`,
         d: `A year after inflation, ${ec.fy(ec.Y - 5)} to ${y}: ${gr
           .slice(0, 3)
@@ -1618,12 +1628,14 @@ export function createVecFacts(app) {
       },
       {
         t: 'The three biggest economies',
+        s: `${share((top3.reduce((a, b) => a + b[1], 0) / tot) * 100)} rupees are earned in three states`,
         v: `${Math.round((top3.reduce((a, b) => a + b[1], 0) / tot) * 100)}%`,
         d: `${top3.map(([id, v]) => `${nm(id)} ${ec.crore(v)}`).join(', ')}: together this share of all the states’ income in ${y}.`,
         go: shade('esdp'),
       },
       {
         t: 'Where farming matters most',
+        s: `Farming is ${Math.round(fa[0][1])}% of ${nm(fa[0][0])}’s income`,
         v: `${Math.round(fa[0][1])}%`,
         d: `Farming, forests and fishing give ${nm(fa[0][0])} ${Math.round(fa[0][1])}% of its income, then ${fa
           .slice(1, 3)
@@ -1642,106 +1654,89 @@ export function createVecFacts(app) {
       },
       {
         t: 'Where services earn half or more',
+        s: `Services earn half or more in ${svc50} of ${sv.length} states and territories`,
         v: `${svc50} of ${sv.length}`,
         d: `States and union territories where services earn half or more of the income, ${y}. Highest: ${nm(sv[0][0])} ${Math.round(sv[0][1])}%.`,
         go: shade('esvc'),
       },
     ];
   }
-  function censusFacts() {
-    if (!CEN) return [];
-    const C = CEN,
-      A = C.all,
-      pc = (a, b) => (a / b) * 100,
-      byS = [...C.s].filter(([k]) => k).sort((a, b) => b[1].pop - a[1].pop),
-      top4 = byS.slice(0, 4);
-    const ds = [...C.d]
-      .filter(([id]) => dKm2(id) > 0)
-      .map(([id, r]) => ({ id, r, den: r.pop / dKm2(id) }))
-      .sort((a, b) => b.den - a.den);
-    const sx = [...C.d].map(([id, r]) => ({ id, v: RATE.sex(r) })).sort((a, b) => a.v - b.v),
-      gp = [...C.d].map(([id, r]) => ({ id, v: RATE.gap(r) })).sort((a, b) => b.v - a.v);
-    const nm = x => `${dName(x.id)} (${dState(x.id)})`;
+  const crowd = id => (PPL.s.get(id)?.pop || 0) / (stateStats().get(id).area || 1);
+  function peopleFacts() {
+    if (!PPL) return [];
+    const A = PPL.all,
+      byS = [...PPL.s].sort((a, b) => b[1].pop - a[1].pop),
+      WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+      nm = id => D.names[id - 1],
+      ends = (k, rows = PPL.d) => {
+        const l = [...rows].filter(q => Number.isFinite(q[1][k])).sort((a, b) => b[1][k] - a[1][k]);
+        return [l.slice(0, 3), l.slice(-3).reverse()];
+      },
+      dn = q => `${dName(q[0])} (${dState(q[0])})`,
+      list = (rows, k) => rows.map(q => `${dn(q)} ${q[1][k] > 99 && q[1][k] < 100 ? q[1][k].toFixed(1) : Math.round(q[1][k])}%`).join(', '),
+      states = byS.filter(([id]) => !UTS.includes(nm(id))).map(([id]) => [id, crowd(id)]).sort((a, b) => b[1] - a[1]),
+      gap = [...PPL.s].filter(([, q]) => q.litM && q.lit).map(([id, q]) => [id, q.litM - q.lit]).sort((a, b) => b[1] - a[1]),
+      [litHi, litLo] = ends('lit'),
+      [scHi, scLo] = ends('school'),
+      [toHi, toLo] = ends('toilet'),
+      shade = k => () => {
+        I.setMarks(null);
+        app.mapplus?.set(k).then(() => I.home(500));
+      };
+    let half = 0,
+      sum = 0;
+    while (sum < A.pop / 2) sum += byS[half++][1].pop;
+    const S1 = 'Women and men aged 15 to 49, National Family Health Survey, 2019–21.';
     return [
-      { h: 'People (Census 2011)' },
+      { h: 'People' },
       {
         t: 'Where Indians live',
-        v: `${Math.round(
-          pc(
-            top4.reduce((a, b) => a + b[1].pop, 0),
-            A.pop,
-          ),
-        )}%`,
-        d: `Of ${people(A.pop)} people counted in 2011, ${top4.map(([k, r]) => `${D.names[k - 1]} ${Math.round(pc(r.pop, A.pop))}%`).join(', ')}. Each spike is one district. The next census counts people in February 2027.`,
+        s: `${WORDS[half] || half} states hold half of India’s people`,
+        v: people(A.pop),
+        d: `${byS.slice(0, half).map(([id, q]) => `${nm(id)} ${people(q.pop)}`).join(', ')}. Each spike is one state. These are the official projections for July 2026.`,
         go: spikes,
       },
       {
         t: 'How crowded is India?',
-        v: '382 /km²',
-        d: 'People per square kilometre in 2011, by district. The most crowded are big-city districts in Delhi, Kolkata, Chennai and Mumbai, with tens of thousands of people per km²; the emptiest are in Ladakh and Arunachal Pradesh. District areas here come from simplified outlines, so the smallest city districts are approximate.',
-        go: () =>
-          choro('density', {
-            title: 'People per km², 2011',
-            fmt: v => fmt(v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100),
-          }),
+        s: `${nm(states[0][0])} is the most crowded state`,
+        v: `${fmt(Math.round(states[0][1] / 10) * 10)} /km²`,
+        d: `People per square kilometre, July 2026: ${states.slice(0, 3).map(([id, v]) => `${nm(id)} ${fmt(Math.round(v / 10) * 10)}`).join(', ')}. The emptiest state is ${nm(states.at(-1)[0])}, with ${fmt(Math.round(states.at(-1)[1]))}. Delhi and Chandigarh are cities, so they are far more crowded than any state.`,
+        go: shade('dens'),
       },
       {
         t: 'Reading and writing',
-        v: `${Math.round(RATE.lit(A))}%`,
-        d: `In 2011, ${Math.round(RATE.lit(A))}% of all people could read and write: ${Math.round((A.litM / A.male) * 100)}% of men and boys, ${Math.round((A.litF / A.female) * 100)}% of women and girls. The official rate, which counts only people aged 7 and over, was 74%.`,
-        go: () => choro('lit', { title: 'Can read and write, all ages, 2011' }),
+        s: `${share(A.lit)} women can read`,
+        v: `${A.lit.toFixed(0)}%`,
+        d: `Highest: ${list(litHi, 'lit')}. Lowest: ${list(litLo, 'lit')}. ${S1}`,
+        go: shade('lit'),
       },
       {
         t: 'The literacy gap',
-        v: `${Math.round(RATE.gap(A))} points`,
-        d: `How many more men than women (in percentage points) could read and write in 2011. The widest gaps: ${gp
-          .slice(0, 3)
-          .map(x => `${nm(x)} ${Math.round(x.v)}`)
-          .join(', ')}.`,
-        go: () => choro('gap', { title: 'Men minus women who can read, points, 2011', fmt: v => Math.round(v) + ' pts' }),
+        s: `More men than women can read in ${gap.filter(q => q[1] > 0.5).length} of ${gap.length} states and territories`,
+        v: `${Math.round(A.litM - A.lit)} points`,
+        d: `${A.litM.toFixed(0)}% of men can read, against ${A.lit.toFixed(0)}% of women. The widest gaps: ${gap.slice(0, 3).map(([id, v]) => `${nm(id)} ${Math.round(v)} points`).join(', ')}. ${S1}`,
+        go: shade('lit'),
       },
       {
-        t: 'Women per 1,000 men',
-        v: `${Math.round(RATE.sex(A))}`,
-        d: `India counted ${Math.round(RATE.sex(A))} women for every 1,000 men in 2011. Lowest: ${sx
-          .slice(0, 2)
-          .map(x => `${nm(x)} ${Math.round(x.v)}`)
-          .join(', ')}; highest: ${sx
-          .slice(-2)
-          .reverse()
-          .map(x => `${nm(x)} ${Math.round(x.v)}`)
-          .join(', ')}.`,
-        go: () => choro('sex', { title: 'Women per 1,000 men, 2011' }),
+        t: 'Ten years of school',
+        s: `${share(A.school)} women finished ten years of school`,
+        v: `${A.school.toFixed(0)}%`,
+        d: `Highest: ${list(scHi, 'school')}. Lowest: ${list(scLo, 'school')}. ${S1}`,
+        go: shade('school'),
       },
       {
-        t: 'Homes with electric light (2011)',
-        v: `about ${Math.round(A.elec)}%`,
-        d: 'Households whose main light came from electricity in 2011; most others used kerosene. Far more homes are connected today: this is the 2011 starting point.',
-        go: () => choro('elec', { title: 'Electric light at home, 2011' }),
+        t: 'Homes today',
+        s: `Almost everyone has electricity, but ${Math.round((100 - A.toilet) / 10)} in 10 lack a good toilet`,
+        v: `${A.toilet.toFixed(0)}%`,
+        d: `Electricity reaches ${A.elec.toFixed(0)}% of people and improved drinking water ${A.water.toFixed(0)}%. An improved toilet that no other home shares: ${A.toilet.toFixed(0)}%. Clean cooking fuel: ${A.fuel.toFixed(0)}% of homes. Fewest good toilets: ${list(toLo, 'toilet')}. National Family Health Survey, 2019–21.`,
+        go: shade('toilet'),
       },
       {
-        t: 'A toilet at home (2011)',
-        v: `about ${Math.round(A.toilet)}%`,
-        d: 'Households with a toilet inside the home or its compound in 2011. Toilet building has grown fast since, so this shows where the gap was largest.',
-        go: () => choro('toilet', { title: 'Toilet at home, 2011' }),
-      },
-      {
-        t: 'Cooking with gas (2011)',
-        v: `about ${Math.round(A.lpg)}%`,
-        d: 'Households that cooked with LPG or piped gas in 2011; most others used firewood, crop waste or dung cakes. Gas connections have grown a lot since.',
-        go: () => choro('lpg', { title: 'Cooking with LPG or piped gas, 2011' }),
-      },
-      {
-        t: 'Treated tap water (2011)',
-        v: `about ${Math.round(A.tap)}%`,
-        d: 'Households whose main drinking water was tap water from a treated source in 2011; others relied on hand pumps, wells, tube wells and other sources.',
-        go: () => choro('tap', { title: 'Treated tap water, 2011' }),
-      },
-      {
-        t: 'A phone at home (2011)',
-        v: `about ${Math.round(A.phone)}%`,
-        d: 'Households with a landline, a mobile phone or both in 2011, just before mobile phones reached almost every home.',
-        go: () => choro('phone', { title: 'Any phone at home, 2011' }),
+        t: 'Women online',
+        s: `${share(A.net)} women had used the internet`,
+        v: `${A.net.toFixed(0)}%`,
+        d: `From ${(q => `${Math.round(q[1].net)}% in ${nm(q[0])}`)([...PPL.s].sort((a, b) => a[1].net - b[1].net)[0])} to ${(q => `${Math.round(q[1].net)}% in ${nm(q[0])}`)([...PPL.s].sort((a, b) => b[1].net - a[1].net)[0])}. ${S1}`,
+        go: altGo('hex', 'net'),
       },
     ];
   }
@@ -1751,7 +1746,7 @@ export function createVecFacts(app) {
       .find(x => x.id === id)
       ?.go();
   const altGo = (view, key) => async () => {
-    await loadCensus();
+    await loadPeople();
     I.setMarks(null);
     app.alt.setMetric(key);
     app.alt.show(view, true);
@@ -1759,40 +1754,21 @@ export function createVecFacts(app) {
   function issues() {
     return [
       [
-        'Population and crowding',
-        'Census 2011',
+        'People and crowding',
+        'Official projection, 2026',
         [
-          ['Spikes by district', goFact('where-indians-live')],
+          ['Spikes by state', goFact('where-indians-live')],
           ['Circles sized by people', altGo('circles', 'pop')],
-          ['Crowding by district', goFact('how-crowded-is-india')],
+          ['Crowding by state', goFact('how-crowded-is-india')],
         ],
       ],
       [
-        'Reading and writing',
-        'Census 2011',
+        'Reading and school',
+        'Family Health Survey, 2019–21',
         [
           ['By district', goFact('reading-and-writing')],
-          ['Gap between men and women', goFact('the-literacy-gap')],
+          ['Ten years of school', goFact('ten-years-of-school')],
           ['Hex tiles by state', altGo('hex', 'lit')],
-        ],
-      ],
-      [
-        'Women per 1,000 men',
-        'Census 2011',
-        [
-          ['By district', goFact('women-per-1-000-men')],
-          ['Hex tiles by state', altGo('hex', 'sex')],
-        ],
-      ],
-      [
-        'Homes and services',
-        'Census 2011',
-        [
-          ['Electric light', goFact('homes-with-electric-light-2011')],
-          ['Toilet at home', goFact('a-toilet-at-home-2011')],
-          ['Cooking gas', goFact('cooking-with-gas-2011')],
-          ['Tap water', goFact('treated-tap-water-2011')],
-          ['Phone', goFact('a-phone-at-home-2011')],
         ],
       ],
       [
@@ -1835,7 +1811,7 @@ export function createVecFacts(app) {
     ['Earthquakes', 'seismic zones and past earthquakes (BIS zones, USGS or ISC lists)'],
     ['Cyclones', 'storm tracks for the north Indian Ocean (IBTrACS)'],
     ['Forests', 'forest cover by district and year (Forest Survey of India)'],
-    ['Migration', 'where people moved between states (Census D-series)'],
+    ['Migration', 'where people moved between states'],
   ];
   function issuesHTML() {
     return `<p class="note" style="margin-top:0">Each issue can be drawn in more than one way. Numbers and years are shown with every map.</p><div class="issues">${issues()
@@ -2119,79 +2095,61 @@ export function createVecFacts(app) {
     rows.push(`<dt>Distances</dt><dd><button class="link" id="hereRings">Draw rings from here</button></dd>`);
     return `<div class="here"><p class="sub">Where you tapped <small>${la.toFixed(2)}°N ${lo.toFixed(2)}°E</small></p><dl>${rows.join('')}</dl></div>`;
   }
-  // People tab: 2011 Census figures with ranks (states among 36; districts in their state and in India)
-  const PEOPLE = [['People', r => r.pop, people], ['People per km²', (r, a) => r.pop / a, v => fmt(Math.round(v))],
-    ['Can read and write (all ages)', r => (r.literate / r.pop) * 100, v => v.toFixed(0) + '%'], ['Women per 1,000 men', r => (r.female / r.male) * 1000, v => String(Math.round(v))],
-    ['Homes with electric light', r => r.elec, v => v.toFixed(0) + '%'], ['Homes with a toilet', r => r.toilet, v => v.toFixed(0) + '%'], ['Cooking gas (LPG)', r => r.lpg, v => v.toFixed(0) + '%'], ['Tap water', r => r.tap, v => v.toFixed(0) + '%'], ['Any phone', r => r.phone, v => v.toFixed(0) + '%']];
+  // People tab: figures with ranks (states among 36; districts in their state and in India)
+  const pc0 = v => v.toFixed(0) + '%',
+    PEOPLE = [
+      ['People, 2026', r => r.pop, people],
+      ['People per km²', (r, a) => r.pop / a, v => fmt(Math.round(v))],
+      ['Women who can read', r => r.lit, pc0],
+      ['Women with ten years of school', r => r.school, pc0],
+      ['Women per 1,000 men', r => r.sex, v => fmt(Math.round(v))],
+      ['Electricity at home', r => r.elec, pc0],
+      ['Improved toilet at home', r => r.toilet, pc0],
+      ['Clean cooking fuel', r => r.fuel, pc0],
+      ['Improved drinking water', r => r.water, pc0],
+      ['Homes with health cover', r => r.cover, pc0],
+    ];
   const rankCache = new Map();
-  function ranksOf(lay, k) { const key = lay + ':' + k; if (rankCache.has(key)) return rankCache.get(key); const f = PEOPLE[k][1], rows = [...(lay ? CEN.d : CEN.s)].map(([id, r]) => [id, f(r, I.facts(lay, id)?.area || NaN)]).filter(q => Number.isFinite(q[1])).sort((a, b) => b[1] - a[1]); rankCache.set(key, rows); return rows; }
-  function peopleHTML(sel, F) { if (!CEN) { loadCensus().then(() => { if (I.selected?.()?.id === sel.id) I.select(sel); }); return '<p class="note">Loading the 2011 Census…</p>'; }
-    const r = (sel.lay ? CEN.d : CEN.s).get(sel.id); if (!r) return '<p class="note">No 2011 Census figures for this area.</p>';
-    const stateId = sel.lay ? X.districts[sel.id - 1]?.[1] : 0, rows = PEOPLE.map(([n, f, fm], k) => { const v = f(r, F.area); if (!Number.isFinite(v)) return ''; const all = ranksOf(sel.lay, k), ri = all.findIndex(q => q[0] === sel.id) + 1;
-      let ctx = ''; if (!sel.lay) ctx = `${ord(ri)} of ${all.length}`; else { const inSt = all.filter(q => X.districts[q[0] - 1]?.[1] === stateId), rs = inSt.findIndex(q => q[0] === sel.id) + 1; ctx = `${ord(rs)} of ${inSt.length} in ${esc(D.names[stateId - 1] || '')} · ${ord(ri)} of ${all.length} in India`; }
-      return `<dt>${n}</dt><dd>${fm(v)} <small>(${ctx})</small></dd>`; }).join('');
-    return `<dl class="pdl">${rows}</dl><p class="note">Census of India 2011${sel.lay ? ', on 2011 district boundaries' : ''}. Ranks: 1st = highest. Reading counts every age, babies included, so it runs below the official literacy rate (age 7 and over). Density uses the area measured on this map.</p>`; }
+  function ranksOf(lay, k) {
+    const key = lay + ':' + k;
+    if (rankCache.has(key)) return rankCache.get(key);
+    const f = PEOPLE[k][1],
+      rows = [...(lay ? PPL.d : PPL.s)].map(([id, r]) => [id, f(r, I.facts(lay, id)?.area || NaN)]).filter(q => Number.isFinite(q[1])).sort((a, b) => b[1] - a[1]);
+    rankCache.set(key, rows);
+    return rows;
+  }
+  function peopleHTML(sel, F) {
+    if (!PPL) {
+      loadPeople().then(() => I.selected?.()?.id === sel.id && I.select(sel));
+      return '<p class="note">Loading…</p>';
+    }
+    const r = (sel.lay ? PPL.d : PPL.s).get(sel.id);
+    if (!r) return '<p class="note">There are no figures for this area.</p>';
+    const stateId = sel.lay ? X.districts[sel.id - 1]?.[1] : 0,
+      rows = PEOPLE.map(([n, f, fm], k) => {
+        const v = f(r, F.area);
+        if (!Number.isFinite(v)) return '';
+        const all = ranksOf(sel.lay, k),
+          ri = all.findIndex(q => q[0] === sel.id) + 1;
+        let ctx = `${ord(ri)} of ${all.length}`;
+        if (sel.lay) {
+          const inSt = all.filter(q => X.districts[q[0] - 1]?.[1] === stateId),
+            rs = inSt.findIndex(q => q[0] === sel.id) + 1;
+          ctx = `${ord(rs)} of ${inSt.length} in ${esc(D.names[stateId - 1] || '')} · ${ord(ri)} of ${all.length} in India`;
+        }
+        return `<dt>${n}</dt><dd>${fm(v)} <small>(${ctx})</small></dd>`;
+      }).join('');
+    return `<dl class="pdl">${rows}</dl><p class="note">${sel.lay ? '' : 'People: official projection for July 2026. '}Homes and reading: National Family Health Survey, 2019–21; reading and school are for women aged 15 to 49. Ranks: 1st = highest.${sel.lay ? ' If this district has been split since, the figure is for the part that kept its name.' : ' Crowding uses the area measured on this map.'}</p>`;
+  }
   // a district's cities (mapped cities whose point falls inside it)
   function citiesIn(id) {
     const f = I.feat[1]?.get(id);
     if (!f) return '';
     const T = (X.towns || []).filter(t => d3.geoContains(f, [t[1], t[2]])).sort((a, b) => b[3] - a[3]);
     if (!T.length) return '';
-    const pp = people;
     return `<dl><dt>Cities in it</dt><dd>${T.slice(0, 4)
-      .map(t => `${esc(t[0])} <small>${pp(t[3])}</small>`)
+      .map(t => esc(t[0]))
       .join(', ')}${T.length > 4 ? ` <small>and ${T.length - 4} more</small>` : ''}</dd></dl>`;
-  }
-  // the district and its surroundings shaded by people per km², each neighbour labelled with its figure
-  async function densityAround(id, lay = 1) {
-    await loadCensus();
-    if (!lay) return densityState(id);
-    const area = await app.compare.districtLand(),
-      dens = new Map();
-    X.districts.forEach((d, k) => {
-      const r = d && CEN.d.get(k + 1),
-        a = area.get(k + 1);
-      if (r && a) dens.set(k + 1, r.pop / a.area);
-    });
-    const BIN = [200, 400, 800, 2000],
-      RAMP = RAMPS.people,
-      col = v => RAMP[BIN.filter(b => v >= b).length],
-      me = X.districts[id - 1],
-      F = I.facts(1, id),
-      nbIds = (F?.share || [])
-        .map(([n]) => {
-          const c = X.districts.map((d, k) => (d && d[0] === n ? k + 1 : 0)).filter(Boolean);
-          return c.sort((a, b) => Math.hypot(X.districts[a - 1][2] - me[2], X.districts[a - 1][3] - me[3]) - Math.hypot(X.districts[b - 1][2] - me[2], X.districts[b - 1][3] - me[3]))[0];
-        })
-        .filter(Boolean),
-      lab = k => `${X.districts[k - 1][0]} ${fmt(Math.round(dens.get(k) || 0))}/km²`;
-    I.setMarksKeep?.({
-      title: `${me[0]} and its neighbours: people per km²`,
-      choro: { lay: 1, vals: [...dens].map(([k, v]) => [k, col(v)]) },
-      text: [id, ...nbIds].filter(k => dens.has(k)).map(k => [X.districts[k - 1][2], X.districts[k - 1][3], lab(k), k === id ? '#7a2a17' : '#18181b']),
-      legend: RAMP.map((c, i) => [c, i === 0 ? 'under 200 per km²' : i === 4 ? '2,000 or more' : `${fmt(BIN[i - 1])}–${fmt(BIN[i])}`, 'area']),
-    });
-    const xs = [id, ...nbIds].map(k => X.districts[k - 1]);
-    I.fitBounds(Math.min(...xs.map(d => d[2])) - 0.4, Math.min(...xs.map(d => d[3])) - 0.4, Math.max(...xs.map(d => d[2])) + 0.4, Math.max(...xs.map(d => d[3])) + 0.4, 0.12);
-    I.announce?.(`${me[0]}: ${fmt(Math.round(dens.get(id) || 0))} people per km², with its neighbours shaded`);
-  }
-  // a state's districts shaded by people per km² (same colours as "Density around")
-  async function densityState(id) {
-    const area = await app.compare.districtLand(),
-      BIN = [200, 400, 800, 2000],
-      RAMP = RAMPS.people,
-      vals = [];
-    X.districts.forEach((d, k) => {
-      const r = d && CEN.d.get(k + 1),
-        a = area.get(k + 1);
-      if (r && a && d[1] === id) vals.push([k + 1, RAMP[BIN.filter(b => r.pop / a.area >= b).length]]);
-    });
-    I.setMarksKeep?.({
-      title: `${D.names[id - 1]}: districts by people per km²`,
-      choro: { lay: 1, vals },
-      legend: RAMP.map((c, i) => [c, i === 0 ? 'under 200 per km²' : i === 4 ? '2,000 or more' : `${fmt(BIN[i - 1])}–${fmt(BIN[i])}`, 'area']),
-    });
-    I.announce?.(`${D.names[id - 1]}: districts shaded by people per km²`);
   }
   const ICO = {
       focus: 'M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
@@ -2204,19 +2162,20 @@ export function createVecFacts(app) {
     const r = v => fmt(Math.round(v / 100) * 100),
       r5 = v => fmt(v < 5 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5),
       ec = st && app.econ?.ready() ? app.econ.stat(nm) : null,
-      cr = CEN ? (sel.lay ? CEN.d : CEN.s).get(sel.id) : null;
-    if (!CEN) loadCensus().then(() => I.selected?.()?.id === sel.id && I.select(sel));
+      cr = PPL ? (sel.lay ? PPL.d : PPL.s).get(sel.id) : null;
+    if (!PPL) loadPeople().then(() => I.selected?.()?.id === sel.id && I.select(sel));
     const ppl = people,
       rk = k => {
         const all = ranksOf(sel.lay, k),
           i = all.findIndex(q => q[0] === sel.id) + 1;
         return i ? [i, all.length] : null;
       },
-      dens = cr ? cr.pop / F.area : NaN,
+      dens = cr?.pop ? cr.pop / F.area : NaN,
+      p0 = v => (Number.isFinite(v) ? Math.round(v) + '%' : '–'),
       kpi = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`,
       kpis = [
-        kpi(cr ? ppl(cr.pop) : '…', 'people (2011)'),
-        st ? kpi(ec ? app.econ.rs(ec.pc) : '–', 'income per person') : kpi(Number.isFinite(dens) ? fmt(Math.round(dens)) : '…', 'people per km²'),
+        st ? kpi(cr ? ppl(cr.pop) : '…', 'people (2026)') : kpi(cr ? p0(cr.lit) : '–', 'women can read'),
+        st ? kpi(ec ? app.econ.rs(ec.pc) : '–', 'income per person') : kpi(cr ? p0(cr.toilet) : '–', 'have a good toilet'),
         kpi(r(F.area), 'km² of land'),
       ].join('');
     const line = (tab, h, body) => `<button class="sumln" data-go="${tab}"><span>${h}</span><em>${body}</em><i aria-hidden="true">›</i></button>`,
@@ -2230,7 +2189,7 @@ export function createVecFacts(app) {
           inS = ranksOf(1, 2).filter(q => X.districts[q[0] - 1]?.[1] === sid);
         return [inS.findIndex(q => q[0] === sel.id) + 1, inS.length];
       })() : null;
-      lines.push(line('people', 'People', st ? `${rp ? `${ord(rp[0])} most people · ` : ''}${fmt(Math.round(dens))} per km²${rl ? ` · ${ord(rl[0])} for reading` : ''}` : `${rl ? `${ord(rli[0])} of ${rli[1]} in its state for reading · ${ord(rl[0])} of ${rl[1]} in India` : 'Census 2011'}`));
+      lines.push(line('people', 'People', st ? `${rp ? `${ord(rp[0])} most people · ` : ''}${fmt(Math.round(dens))} per km²${rl ? ` · ${ord(rl[0])} for reading` : ''}` : `${rl ? `${ord(rli[0])} of ${rli[1]} in its state for reading · ${ord(rl[0])} of ${rl[1]} in India` : 'Homes, reading and school'}`));
     }
     if (ec) {
       const rp = app.econ.rank('epc', nm);
@@ -2240,9 +2199,9 @@ export function createVecFacts(app) {
     const ab = st ? abroadKm(nm) : F.outside;
     lines.push(line('borders', 'Borders', `${F.share.length} ${F.share.length === 1 ? 'neighbour' : 'neighbours'}${F.coast > 1 ? ` · ${r5(F.coast)} km of coast` : ''}${ab > 1 ? ` · ${r5(ab)} km with other countries` : ''}`));
     return `<div class="kpis sumk">${kpis}</div><div class="sumls">${lines.join('')}</div>${st ? '' : citiesIn(sel.id)}${pt ? hereHTML(pt) : ''}
-      <p class="cconc" id="cConc" hidden></p>${st && I.spot() === sel.id ? app.regions?.spotHTML(sel.id) || '' : ''}
+      ${st && I.spot() === sel.id ? app.regions?.spotHTML(sel.id) || '' : ''}
       <div class="row acts2"><button class="pill dark" id="${st ? 'iCmp' : 'iDCmp'}">Compare</button><button class="pill" id="i3d">See in 3D</button></div>${st && app.model?.has(D.names[sel.id - 1]) ? `<button class="mdgo" id="iModel"><canvas width="1" height="1" data-model="${app.model.has(D.names[sel.id - 1])}"></canvas><span><b>See it in paper</b><small>Watch the state build itself, then change the season</small></span></button>` : ''}
-      <div class="acts3">${st ? `<button class="act" id="iSpot">${ico('focus')}${I.spot() === sel.id ? 'Show all' : 'Focus'}</button>` : ''}<button class="act" id="iDens">${ico('crowd')}Crowding</button><button class="act" id="iLink">${ico('share')}Share</button></div>`;
+      <div class="acts3">${st ? `<button class="act" id="iSpot">${ico('focus')}${I.spot() === sel.id ? 'Show all' : 'Focus'}</button>` : ''}${st ? `<button class="act" id="iDens">${ico('crowd')}Crowding</button>` : ''}<button class="act" id="iLink">${ico('share')}Share</button></div>`;
   }
   function placeCard(sel, F) {
     const pt = sel.pt;
@@ -2271,7 +2230,7 @@ export function createVecFacts(app) {
         ];
     if (!tabs.some(t => t[0] === placeTab)) placeTab = 'overview';
     const sec = (k, html) => `<section data-pt="${k}"${placeTab === k ? '' : ' hidden'}>${html}</section>`;
-    return `<div class="phead">${st ? locator(sel.id) : ''}<div><p class="where">${sel.lay ? `District of ${esc(D.names[F.st - 1] || '')} · 2011 census` : UTS.includes(nm) ? 'Union Territory' : 'State'}</p><h3>${esc(nm)}</h3>${cap ? `<p class="capl">Capital: ${esc(cap[0])}</p>` : ''}</div><button class="ib zoomto" id="iZoom" aria-label="Zoom to ${esc(nm)}" title="Zoom to ${esc(nm)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+    return `<div class="phead">${st ? locator(sel.id) : ''}<div><p class="where">${sel.lay ? `District of ${esc(D.names[F.st - 1] || '')}` : UTS.includes(nm) ? 'Union Territory' : 'State'}</p><h3>${esc(nm)}</h3>${cap ? `<p class="capl">Capital: ${esc(cap[0])}</p>` : ''}</div><button class="ib zoomto" id="iZoom" aria-label="Zoom to ${esc(nm)}" title="Zoom to ${esc(nm)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
       <div class="seg ptabs" role="group">${tabs.map(([k, n]) => `<button data-pt="${k}" aria-pressed="${placeTab === k}">${n}</button>`).join('')}</div>
       ${sec('overview', summaryHTML(sel, F, s, nm, st, pt))}
       ${sec('people', peopleHTML(sel, F))}
@@ -2332,26 +2291,13 @@ export function createVecFacts(app) {
       });
     if (!F) return;
     $('iSpot') && ($('iSpot').onclick = () => app.regions.spotlight(sel.id));
-    $('iDens') && ($('iDens').onclick = () => densityAround(sel.id, sel.lay));
+    $('iDens') && ($('iDens').onclick = () => app.mapplus.set('dens'));
     if ($('iModel')) {
       const c = $('iModel').querySelector('canvas');
       app.model.picture(c, c.dataset.model);
       $('iModel').onclick = () => app.model.open(c.dataset.model);
     }
     $('i3d') && ($('i3d').onclick = () => app.alt.show('relief', true, sel.lay ? -sel.id : sel.id));
-    if ($('cConc') && app.city) {
-      const fill = () => {
-        const el = $('cConc');
-        if (!el) return;
-        const it = app.compare.parts().item(sel.lay ? 'd:' + sel.id : sel.id),
-          c = it ? app.city.concentration(it) : NaN;
-        if (!Number.isFinite(c) || c < 13) return; // close to 10% means spread evenly: nothing to say
-        el.innerHTML = `<b>${Math.round(c)}%</b> of the people live on the most crowded tenth of the land <small>(an estimate; it would be 10% if people were spread evenly)</small>`;
-        el.hidden = false;
-      };
-      if (app.city.ready()) fill();
-      else (window.requestIdleCallback || setTimeout)(() => app.city.build().then(fill), { timeout: 4000 });
-    }
     $('iDCmp') && ($('iDCmp').onclick = () => compareWith('d:' + sel.id));
     if (I.spot() === sel.id) app.regions?.bindSpot(sel.id);
     $('iZoom') && ($('iZoom').onclick = () => I.zoomFeat(F.f));
@@ -2757,7 +2703,7 @@ export function createVecFacts(app) {
       {
         t: 'Largest district',
         v: `${fmt(Math.round(big.a / 100) * 100)} km²`,
-        d: `${big.g.properties.n} (${sn(big)}), on the 2011 census map.`,
+        d: `${big.g.properties.n} (${sn(big)}), on this map.`,
         go: () => {
           I.setMarks({ fill: [[1, big.g.properties.id]] });
           fitF([big.f]);
@@ -2827,11 +2773,6 @@ export function createVecFacts(app) {
   const NOTE =
     '<p class="note">Measured on this map’s simplified borders (points every 300–500 m) along the curve of the Earth, so lengths can differ from official figures.</p>';
   let grp = 'All';
-  // a one-line hint under each fact: its first sentence, cut short
-  const subOf = d => {
-    const t = String(d || '').split(/(?<=[.!?])\s/)[0].replace(/[.:]$/, '');
-    return t.length > 78 ? t.slice(0, 76).replace(/\s+\S*$/, '') + '…' : t;
-  };
   // five to begin with, across the topics
   const START = ['one-clock-two-sunrises', 'low-land-and-high-land', 'the-lowest-big-cities', 'where-indians-live', 'richest-and-poorest-per-person'];
   function card(items) {
@@ -2842,7 +2783,7 @@ export function createVecFacts(app) {
         ? `<div class="fchips" role="group" aria-label="Topics">${['All', ...groups].map(n => `<button data-g="${esc(n)}" aria-pressed="${grp === n}">${esc(n)}</button>`).join('')}<button id="iSurprise" class="surp">Surprise me</button></div>`
         : '';
     const btn = (x, i, gg, cls = '') =>
-      `<button class="fact${cls}" data-i="${i}" data-g="${esc(gg)}"${grp !== 'All' && grp !== gg ? ' hidden' : ''}><span>${esc(x.t)}</span><b>${esc(x.v)}</b><em class="fsub">${esc(subOf(x.d))}</em><small>${esc(x.d)}</small></button>`;
+      `<button class="fact${cls}" data-i="${i}" data-g="${esc(gg)}"${grp !== 'All' && grp !== gg ? ' hidden' : ''}><span>${esc(x.s || x.t)}</span><b>${esc(x.v)}</b>${x.s ? `<em class="fsub">${esc(x.t)}</em>` : ''}<small>${esc(x.d)}</small></button>`;
     const starts = groups.length > 2 ? START.map(id => items.findIndex(x => x.id === id)).filter(i => i >= 0) : [];
     const startHTML = starts.length ? `<p class="fgroup fstart" data-g="__start"${grp !== 'All' ? ' hidden' : ''}>Start with these</p>${starts.map(i => btn(items[i], i, '__start', ' start')).join('')}<button class="fact start" data-g="__start" data-tool="rise"${grp !== 'All' ? ' hidden' : ''}><span>What if the sea rose?</span><b>Try it</b><em class="fsub">Raise the water and see what goes under</em></button>` : '';
     return (
@@ -2854,11 +2795,12 @@ export function createVecFacts(app) {
   const ABOUT = `<p>An atlas of India, made from open data. Heights are averages over about 9 km, so numbers measured on the map are close estimates.</p><p class="lbl">Sources</p><ul class="src">
     <li>Heights: Mapzen terrain tiles, via the <a href="https://github.com/pvlib/pvlib-python" target="_blank" rel="noopener">pvlib</a> altitude grid (1/12°, in 28 m steps)</li>
     <li>Sea floor: <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener">ETOPO</a> global relief</li>
-    <li>India’s outline, states and 2011 districts: Survey of India boundaries via <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">DataMeet</a></li>
+    <li>India’s outline, states and districts (an older set of 640): Survey of India boundaries via <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">DataMeet</a></li>
     <li>Rivers, lakes, ice, the comparison coast and who controls disputed ground: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a></li>
     <li>Airports: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, those with scheduled flights</li>
     <li>Income and growth: Reserve Bank of India, Handbook of Statistics 2025-26</li>
-    <li>People and homes: <a href="https://censusindia.gov.in" target="_blank" rel="noopener">Census of India 2011</a> (district totals and household tables)</li>
+    <li>Homes, reading and health cover: <a href="https://www.nfhsiips.in" target="_blank" rel="noopener">National Family Health Survey</a>, NFHS-5, 2019–21</li>
+    <li>People in each state: official projection for 1 July 2026, National Commission on Population. It is worked out from the last full count, so it will change when the next one is published</li>
     <li>Official border and coast lengths: Ministry of Home Affairs, and the 2025 coastline re-measurement</li></ul>
     <p class="note">Lengths and areas are measured on simplified lines along the curve of the Earth. Disputed areas follow the official outline; who controls them is shown as drawn by Natural Earth.</p>`;
   const phone = () => matchMedia('(max-width:700px)').matches;
@@ -2934,6 +2876,7 @@ export function createVecFacts(app) {
     panel.hidden = false;
     info.classList.remove('mini');
     app.onMode?.(tab === 'tools' ? (tool === 'rise' ? 'learn' : 'explore') : tab === 'around' ? 'around' : tab === 'compare' ? 'compare' : tab === 'about' ? 'about' : 'learn');
+    if (tab === 'compare' && app.mapplus?.current()) app.mapplus.set(null, true); // Compare draws its own colours
     const learn = tab === 'facts' || tab === 'quiz' || tab === 'story' || tab === 'issues' || tab === 'play' || tab === 'lens';
     if (tab !== 'lens') app.lens?.stop();
     if (tab !== 'around') app.around?.stop();
@@ -2944,13 +2887,14 @@ export function createVecFacts(app) {
       : `<div class="lhead"><h2 class="ph">${tab === 'tools' ? TOOL[tool]?.[0] || '' : tab === 'compare' ? 'Compare' : 'About this map'}</h2></div>`;
     if (!F2) {
       info.innerHTML = head + '<p class="note">Loading…</p>';
-      await Promise.all([loadF2(), app.sr.load(0), loadCensus()]);
+      await Promise.all([loadF2(), app.sr.load(0), loadPeople()]);
       if (!isOpen) return;
     }
     if (tab === 'facts') {
       items = factList();
       allCache = items;
-      info.innerHTML = head + card(items) + NOTE;
+      info.innerHTML = head + `<button class="chgo" id="chGo"><b>India in 12 charts</b><span>A five-minute read</span></button>` + card(items) + NOTE;
+      $('chGo').onclick = () => app.charts.open();
       if (I.layers.districts) {
         const dfx = await districtFacts();
         if (!isOpen || tab !== 'facts') return;
@@ -3141,9 +3085,10 @@ export function createVecFacts(app) {
   }
   $('lpX')?.addEventListener('click', () => closeF());
   // open a fact by its id (from a link or search) or at random
-  async function showFact(id) {
+  async function showFact(id, g) {
+    if (id === 'homes-in-2011') id = 'homes-today'; // an older link
     tab = 'facts';
-    grp = 'All';
+    grp = GROUPS.includes(g) ? g : 'All';
     isOpen = true;
     await render();
     const k = id ? items.findIndex(x => x.id === id) : -1;
@@ -3157,10 +3102,10 @@ export function createVecFacts(app) {
     }
   }
   const factIndex = () =>
-    F2 && CEN && app.sr.ready(0)
+    F2 && PPL && app.sr.ready(0)
       ? regroupAll()
           .filter(x => !x.h && x.id)
-          .map(x => ({ t: x.t, id: x.id, d: x.d }))
+          .map(x => ({ t: x.s || x.t, id: x.id, d: x.t + ' ' + x.d }))
       : [];
   // border with other countries, from the measured lengths per country (the outline's sea/land split is noisy near creeks and deltas)
   function abroadKm(n) {
@@ -3183,7 +3128,7 @@ export function createVecFacts(app) {
     pointInfo,
     abroadKm,
     F2,
-    CEN,
+    PPL,
     CAP,
     UTS,
     PLACES,
@@ -3192,7 +3137,7 @@ export function createVecFacts(app) {
     compute,
     RATE,
     loadF2,
-    loadCensus,
+    loadPeople,
     polysOf,
     cellKm2,
     india,
@@ -3218,7 +3163,7 @@ export function createVecFacts(app) {
     openTab,
     // Learn, on one topic
     openGroup: g => {
-      grp = g;
+      grp = GROUPS.includes(g) ? g : 'All';
       return openTab('facts');
     },
     openTool,
@@ -3237,7 +3182,7 @@ export function createVecFacts(app) {
       }
     },
     factIndex,
-    preload: () => Promise.all([loadF2(), loadCensus()]),
+    preload: () => Promise.all([loadF2(), loadPeople()]),
     onLayer: k => {
       if (k === 'districts' && isOpen && tab === 'facts') render();
     },

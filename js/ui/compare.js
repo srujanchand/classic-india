@@ -1,8 +1,8 @@
 // Compare anything side by side: states, zones, districts and cities, up to four, on the same points.
-// Items: a state (its id), a zone ('g:<key>'), a district ('d:<id>', 2011 boundaries) or a city ('c:<index into towns>').
-// Zones add up their states (census shares from summed counts, heights weighted by area, border = outer edge).
-// Districts use their own 2011 Census row; land figures are measured on this map's grid.
-// Cities have their own 2011 population and location; census rates for a city are those of the district it sits in, and say so.
+// Items: a state (its id), a zone ('g:<key>'), a district ('d:<id>') or a city ('c:<index into towns>').
+// Zones add up their states' people and average their other figures, weighted by people (heights by area, border = outer edge).
+// Districts use their own survey figures; land figures are measured on this map's grid.
+// A city takes the survey figures of the district it sits in, and says so.
 import { fmt, esc, people } from '../core/stats.js';
 import { PLACE_RAMPS, DIVERGING } from '../core/palette.js';
 
@@ -15,11 +15,10 @@ export function createCompare(app) {
   const COL = ['#6a4fc9', '#d17d05', '#0a949c', '#8a3a2a']; // validated: every pair stays apart, colour-blind included, on the paper background
   const nm = id => D.names[id - 1],
     r10 = v => fmt(Math.round(v / 10) * 10),
-    pct = v => v.toFixed(0) + '%',
+    pct = v => v.toFixed(v > 99 && v < 99.95 ? 1 : 0) + '%', // 99.7 is not quite everyone
     ord = n => n + (['st', 'nd', 'rd'][((((n + 90) % 100) - 10) % 10) - 1] || 'th'),
     km = (a, b) => d3.geoDistance(a, b) * 6371;
-  const SUM = ['pop', 'male', 'female', 'literate', 'litM', 'litF', 'hh'],
-    HH = ['elec', 'toilet', 'lpg', 'tap', 'phone'];
+  const HH = ['elec', 'toilet', 'fuel', 'water', 'cover', 'lit', 'litM', 'school', 'sex'];
   const TOWNS = () => app.X.towns || [];
   const TYPE = { state: 'State', zone: 'Zone', district: 'District', city: 'City', area: 'Your area', radius: 'Around a city' };
   const AREAL = { area: 1, radius: 1 }; // hand-drawn areas and circles around cities: measured cell by cell
@@ -86,20 +85,20 @@ export function createCompare(app) {
     } else if (/^c:\d+$/.test(s)) {
       const i = +s.slice(2),
         t = TOWNS()[i];
-      if (t) it = { k, type: 'city', i, name: t[0], lo: t[1], la: t[2], cpop: t[3], st: t[5], ids: [] };
+      if (t) it = { k, type: 'city', i, name: t[0], lo: t[1], la: t[2], st: t[5], ids: [] };
     }
     if (it) memo.set(k, it);
     return it;
   }
   const areal = it => it.type === 'state' || it.type === 'zone';
   const needsDistricts = its => its.some(it => it.type === 'district' || it.type === 'city' || AREAL[it.type]);
-  // ---- a drawn area or a circle round a city, measured cell by cell; people and homes shared out from each
-  // district by the part of its land inside (people assumed spread evenly within a district)
+  // ---- a drawn area or a circle round a city, measured cell by cell; homes and reading are the average of the
+  // districts inside, weighted by land
   function areaStats(it) {
     if (it.as) return it.as;
     if (!ready) return null;
     const { geo } = app,
-      C = H().CEN,
+      C = H().PPL,
       inside = it.type === 'radius' ? (lo, la) => km([lo, la], [it.lo, it.la]) <= it.km : (lo, la) => d3.polygonContains(it.poly, [lo, la]),
       [lo0, lo1] = d3.extent(it.poly, p => p[0]),
       [la0, la1] = d3.extent(it.poly, p => p[1]),
@@ -132,30 +131,30 @@ export function createCompare(app) {
         if (d) dk.set(d, (dk.get(d) || 0) + a);
         if (st) sts.set(st, (sts.get(st) || 0) + a);
       }
-    const cen = {};
-    for (const f of SUM) cen[f] = 0;
-    let hh = 0;
-    const acc = {};
-    for (const f of HH) acc[f] = 0;
+    const cen = {},
+      acc = {},
+      wt = {};
+    for (const f of HH) acc[f] = wt[f] = 0;
     let nd = 0;
     for (const [d, a] of dk) {
       const r = C?.d.get(d),
         q = dLand.get(d);
       if (!r || !q) continue;
-      const sh = Math.min(1, a / q.area);
-      if (sh >= 0.1) nd++;
-      for (const f of SUM) cen[f] += r[f] * sh;
-      hh += r.hh * sh;
-      for (const f of HH) acc[f] += r[f] * r.hh * sh;
+      if (a / q.area >= 0.1) nd++;
+      for (const f of HH)
+        if (Number.isFinite(r[f]) && r[f] !== null) {
+          acc[f] += r[f] * a;
+          wt[f] += a;
+        }
     }
-    for (const f of HH) cen[f] = hh ? acc[f] / hh : NaN;
+    for (const f of HH) cen[f] = wt[f] ? acc[f] / wt[f] : NaN;
     const towns = TOWNS().filter(t => inside(t[1], t[2])).sort((a, b) => b[3] - a[3]);
     return (it.as = {
       area,
       mean: area ? se / area : NaN,
       max,
       low: area ? (low / area) * 100 : NaN,
-      cen: area && cen.pop ? cen : null,
+      cen: area && wt.lit ? cen : null,
       nd,
       states: [...sts].sort((a, b) => b[1] - a[1]).map(q => nm(q[0])),
       towns,
@@ -169,7 +168,7 @@ export function createCompare(app) {
   function prep() {
     if (ready) return Promise.resolve();
     return (preparing ??= (async () => {
-      await H().loadCensus();
+      await H().loadPeople();
       await I.districts();
       await app.sr.load(1);
       const { geo } = app;
@@ -202,8 +201,8 @@ export function createCompare(app) {
   const cityDistrict = it => (it.cd ??= app.sr.ready(1) ? app.sr.idAt(1, it.lo, it.la) || 0 : 0);
   const info = it => (it.pi ??= H().pointInfo(it.lo, it.la));
 
-  function census(it) {
-    const C = H().CEN;
+  function figures(it) {
+    const C = H().PPL;
     if (!C) return null;
     if (it.type === 'state') return C.s.get(it.ids[0]);
     if (it.type === 'district') return C.d.get(it.id);
@@ -212,8 +211,8 @@ export function createCompare(app) {
     const rows = it.ids.map(id => C.s.get(id)).filter(Boolean);
     if (!rows.length) return null;
     const o = {};
-    for (const f of SUM) o[f] = d3.sum(rows, r => r[f]);
-    for (const f of HH) o[f] = d3.sum(rows, r => r[f] * r.hh) / o.hh;
+    o.pop = d3.sum(rows, r => r.pop);
+    for (const f of HH) o[f] = d3.sum(rows, r => r[f] * r.pop) / o.pop;
     return o;
   }
   function land(it) {
@@ -264,11 +263,10 @@ export function createCompare(app) {
   // ---- points: [key, group, label, value(item), format, india value, text-only, extensive, note(item)]
   function points() {
     const h = H(),
-      R = h.RATE,
-      all = h.CEN?.all,
-      c = census,
-      viaDistrict = it => (it.type === 'city' ? 'its district' : AREAL[it.type] ? 'estimate' : ''),
-      est = it => (AREAL[it.type] ? 'estimate' : '');
+      all = h.PPL?.all,
+      c = figures,
+      viaDistrict = it => (it.type === 'city' ? 'its district' : AREAL[it.type] ? 'estimate' : '');
+
     return [
       ['area', 'Land', 'Area', it => land(it).area, v => fmt(v < 1000 ? Math.round(v) : Math.round(v / 100) * 100) + ' km²', h.TOTAL, false, true],
       ['mean', 'Land', 'Average height', it => land(it).mean, v => fmt(Math.round(v)) + ' m', null],
@@ -278,7 +276,7 @@ export function createCompare(app) {
       [
         'dist',
         'Land',
-        'Districts (2011 boundaries on this map)',
+        'Districts on this map',
         it => (areal(it) ? X.districts.filter(d => d && it.ids.includes(d[1])).length : AREAL[it.type] ? areaStats(it)?.nd ?? NaN : NaN),
         v => String(v),
         X.districts.filter(Boolean).length,
@@ -286,16 +284,17 @@ export function createCompare(app) {
         true,
         it => (AREAL[it.type] ? 'with 10%+ of their land inside' : ''),
       ],
-      ['pop', 'People, 2011', 'People', it => (it.type === 'city' ? it.cpop : c(it)?.pop), people, all?.pop, false, true, est],
-      ['dens', 'People, 2011', 'People per km²', it => (c(it) && !(it.type === 'city') ? c(it).pop / land(it).area : NaN), v => fmt(Math.round(v)), all ? all.pop / h.TOTAL : null, false, false, est],
-      ['lit', 'People, 2011', 'Can read and write (all ages)', it => c(it) && R.lit(c(it)), pct, all && R.lit(all), false, false, viaDistrict],
-      ['gap', 'People, 2011', 'Reading gap, men minus women (points)', it => c(it) && R.gap(c(it)), v => v.toFixed(0), all && R.gap(all), false, false, viaDistrict],
-      ['sex', 'People, 2011', 'Women per 1,000 men', it => c(it) && R.sex(c(it)), v => String(Math.round(v)), all && R.sex(all), false, false, viaDistrict],
-      ['elec', 'Homes, 2011', 'Electric light', it => c(it)?.elec, pct, all?.elec, false, false, viaDistrict],
-      ['toilet', 'Homes, 2011', 'Toilet at home', it => c(it)?.toilet, pct, all?.toilet, false, false, viaDistrict],
-      ['lpg', 'Homes, 2011', 'Cooking gas (LPG)', it => c(it)?.lpg, pct, all?.lpg, false, false, viaDistrict],
-      ['tap', 'Homes, 2011', 'Tap water', it => c(it)?.tap, pct, all?.tap, false, false, viaDistrict],
-      ['phone', 'Homes, 2011', 'Any phone', it => c(it)?.phone, pct, all?.phone, false, false, viaDistrict],
+      ['pop', 'People, 2026', 'People', it => c(it)?.pop, people, all?.pop, false, true],
+      ['dens', 'People, 2026', 'People per km²', it => (c(it)?.pop ? c(it).pop / land(it).area : NaN), v => fmt(Math.round(v)), all ? all.pop / h.TOTAL : null],
+      ['lit', 'Reading and school, 2019–21', 'Women who can read', it => c(it)?.lit, pct, all?.lit, false, false, viaDistrict],
+      ['litM', 'Reading and school, 2019–21', 'Men who can read', it => c(it)?.litM, pct, all?.litM],
+      ['school', 'Reading and school, 2019–21', 'Women with ten years of school', it => c(it)?.school, pct, all?.school, false, false, viaDistrict],
+      ['sex', 'Homes, 2019–21', 'Women per 1,000 men', it => c(it)?.sex, v => fmt(Math.round(v)), all?.sex, false, false, viaDistrict],
+      ['elec', 'Homes, 2019–21', 'Electricity at home', it => c(it)?.elec, pct, all?.elec, false, false, viaDistrict],
+      ['toilet', 'Homes, 2019–21', 'Improved toilet at home', it => c(it)?.toilet, pct, all?.toilet, false, false, viaDistrict],
+      ['fuel', 'Homes, 2019–21', 'Clean cooking fuel', it => c(it)?.fuel, pct, all?.fuel, false, false, viaDistrict],
+      ['water', 'Homes, 2019–21', 'Improved drinking water', it => c(it)?.water, pct, all?.water, false, false, viaDistrict],
+      ['cover', 'Homes, 2019–21', 'Homes with health cover', it => c(it)?.cover, pct, all?.cover, false, false, viaDistrict],
       ['sea', 'Place', 'To the sea', it => (where(it) ? info(it).dist : NaN), v => fmt(v) + ' km', null],
       ['rain', 'Place', 'Rain here goes to', it => (where(it) ? [info(it).sea, info(it).basin].filter(Boolean).join(' · ') || '—' : ''), v => esc(v), null, true],
       ['sun', 'Place', 'Sun today (IST)', it => (where(it) ? info(it).sun || '—' : ''), v => esc(v), null, true],
@@ -338,7 +337,7 @@ export function createCompare(app) {
     if (AREAL[it.type] && P[8]?.(it)) return P[8](it);
     if (it.type === 'zone' || AREAL[it.type]) return P[7] && P[5] ? `${((v / P[5]) * 100).toFixed(v / P[5] < 0.1 ? 1 : 0)}% of India` : '&nbsp;';
     if (it.type === 'city' && P[8]?.(it)) return P[8](it);
-    if (it.type === 'city' && !['pop', 'here', 'sea'].includes(P[0])) return '&nbsp;';
+    if (it.type === 'city' && !['here', 'sea'].includes(P[0])) return '&nbsp;';
     if (it.type === 'district' && !ready) return '&nbsp;';
     const list = ranked(P, it.type),
       r = list.findIndex(q => q[0] === it.k) + 1;
@@ -424,7 +423,7 @@ export function createCompare(app) {
   }
   // people as circles: area stands for people
   function circles(its, W) {
-    const v = its.map((it, i) => [it, i, it.type === 'city' ? it.cpop : census(it)?.pop]).filter(q => Number.isFinite(q[2]) && q[2] > 0);
+    const v = its.map((it, i) => [it, i, figures(it)?.pop]).filter(q => Number.isFinite(q[2]) && q[2] > 0);
     if (v.length < 2) return '';
     const mx = d3.max(v, q => q[2]),
       R = Math.min(56, (W - 20) / (v.length * 2.3)),
@@ -437,7 +436,7 @@ export function createCompare(app) {
           `<circle class="grow" cx="${(step * (j + 0.5)).toFixed(1)}" cy="${R + 8}" r="${r(p).toFixed(1)}" fill="${COL[i]}" fill-opacity=".85"><title>${esc(it.name)}: ${people(p)}</title></circle><text x="${(step * (j + 0.5)).toFixed(1)}" y="${R * 2 + 24}" text-anchor="middle" class="cmplab">${nameLines(it.name, step, step * (j + 0.5))}</text><text x="${(step * (j + 0.5)).toFixed(1)}" y="${Hh - 6}" text-anchor="middle" class="sxt">${people(p)}</text>`,
       )
       .join('');
-    return `<p class="lbl cmpcap">People, 2011 (circle area)</p><svg class="cmpcircles" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="People as circles">${body}</svg>`;
+    return `<p class="lbl cmpcap">People, 2026 (circle area)</p><svg class="cmpcircles" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="People as circles">${body}</svg>`;
   }
   // between places: distances, and the ground along the line between the first two
   function between(its, W) {
@@ -477,17 +476,7 @@ export function createCompare(app) {
     const po = v('pop');
     if (po.length > 1) {
       const [a, b] = [top(po), low(po)];
-      add(Math.log(a[1] / b[1]), `${a[0].name} had ${x(a[1] / b[1])} times as many people as ${b[0].name} in 2011.`);
-    }
-    // the biggest city or district beside the states: more people than how many of them
-    const sp = ranked(
-      P.find(p => p[0] === 'pop'),
-      'state',
-    );
-    const small = po.filter(([it]) => it.type === 'city' || it.type === 'district').sort((a, b) => b[1] - a[1])[0];
-    if (small) {
-      const n = sp.filter(q => q[1] < small[1]).length;
-      if (n >= 3) add(0.9 + n / 36, `${small[0].name} alone had more people than ${n} of the 36 states and UTs.`);
+      add(Math.log(a[1] / b[1]), `${a[0].name} has ${x(a[1] / b[1])} times as many people as ${b[0].name}.`);
     }
     const ar = v('area');
     if (ar.length > 1) {
@@ -498,12 +487,12 @@ export function createCompare(app) {
     if (li.length > 1) {
       const [a, b] = [top(li), low(li)];
       if (a[1] - b[1] >= 2)
-        add((a[1] - b[1]) / 12, `Reading and writing: ${a[0].name} ${a[1].toFixed(0)}%, ${b[0].name} ${b[1].toFixed(0)}%, a gap of ${(a[1] - b[1]).toFixed(0)} points${dnote(a, b)}.`);
+        add((a[1] - b[1]) / 12, `Women who can read: ${a[0].name} ${a[1].toFixed(0)}%, ${b[0].name} ${b[1].toFixed(0)}%, a gap of ${(a[1] - b[1]).toFixed(0)} points${dnote(a, b)}.`);
     }
     const to = v('toilet');
     if (to.length > 1) {
       const [a, b] = [top(to), low(to)];
-      if (a[1] - b[1] >= 10) add((a[1] - b[1]) / 18, `Toilets at home: ${a[1].toFixed(0)}% in ${a[0].name} against ${b[1].toFixed(0)}% in ${b[0].name}${dnote(a, b)}.`);
+      if (a[1] - b[1] >= 10) add((a[1] - b[1]) / 18, `Improved toilets at home: ${a[1].toFixed(0)}% in ${a[0].name} against ${b[1].toFixed(0)}% in ${b[0].name}${dnote(a, b)}.`);
     }
     const de = v('dens');
     if (de.length > 1) {
@@ -605,23 +594,22 @@ export function createCompare(app) {
     return `<table class="cmpx${big ? ' big' : ''}">${head}${rows}</table>`;
   }
 
-  // ---- districts most like one: closest on reading, women per men, homes and crowding (each measure scaled to its spread)
-  const TW = ['lit', 'sex', 'elec', 'toilet', 'lpg', 'tap', 'phone'];
+  // ---- districts most like one: closest on reading, school, women per men and homes (each measure scaled to its spread)
+  const TW = ['lit', 'school', 'sex', 'elec', 'toilet', 'fuel', 'water', 'cover'];
   let twinZ = null;
   function twins(it, n = 3) {
     if (!ready || it.type !== 'district') return [];
-    const C = H().CEN,
-      R = H().RATE;
+    const C = H().PPL;
     if (!twinZ) {
       const rows = [];
       X.districts.forEach((d, k) => {
         const r = d && C.d.get(k + 1),
           q = dLand.get(k + 1);
         if (!r || !q) return;
-        rows.push([k + 1, [R.lit(r), R.sex(r), r.elec, r.toilet, r.lpg, r.tap, r.phone, Math.log10(r.pop / q.area)]]);
+        rows.push([k + 1, TW.map(f => r[f])]);
       });
-      const m = d3.range(TW.length + 1).map(j => d3.mean(rows, q => q[1][j])),
-        s = d3.range(TW.length + 1).map(j => d3.deviation(rows, q => q[1][j]) || 1);
+      const m = d3.range(TW.length).map(j => d3.mean(rows, q => q[1][j])),
+        s = d3.range(TW.length).map(j => d3.deviation(rows, q => q[1][j]) || 1);
       twinZ = new Map(rows.map(([id, v]) => [id, v.map((x, j) => (x - m[j]) / s[j])]));
     }
     const me = twinZ.get(it.id);
@@ -637,7 +625,7 @@ export function createCompare(app) {
   // ---- presets: zones, districts at the extremes, cities
   const townIdx = name => TOWNS().findIndex(t => t[0].toLowerCase() === name.toLowerCase());
   function extremes(f) {
-    const C = H().CEN,
+    const C = H().PPL,
       list = [];
     X.districts.forEach((d, k) => {
       const r = d && C?.d.get(k + 1),
@@ -670,9 +658,9 @@ export function createCompare(app) {
     ['Economy', 'Fastest and slowest growing', () => econPair('egr')],
     ['Economy', 'Biggest economies', () => econTop('esdp', 4)],
     ['Economy', 'Most farming, most industry', () => [...econTop('eagri', 1), ...econTop('eind', 1)]],
-    ['Districts', 'Most and least literate', () => extremes(r => H().RATE.lit(r))],
-    ['Districts', 'Most and least crowded', () => extremes((r, q) => r.pop / q.area)],
-    ['Districts', 'Best and worst for toilets', () => extremes(r => r.toilet)],
+    ['Districts', 'Most and least women who read', () => extremes(r => r.lit)],
+    ['Districts', 'Most and least school', () => extremes(r => r.school)],
+    ['Districts', 'Most and fewest good toilets', () => extremes(r => r.toilet)],
     ['Cities', 'Four metros', () => ['Mumbai', 'Delhi', 'Kolkata', 'Chennai'].map(townIdx).filter(i => i >= 0).map(i => 'c:' + i)],
     ['Cities', 'Mumbai and Delhi', () => ['Mumbai', 'Delhi'].map(townIdx).filter(i => i >= 0).map(i => 'c:' + i)],
     [
@@ -699,18 +687,17 @@ export function createCompare(app) {
   ];
   // a pair worth comparing, picked at random
   function surprise() {
-    const C = H().CEN,
-      R = H().RATE,
+    const C = H().PPL,
       pick = a => a[Math.floor(Math.random() * a.length)],
       kinds = ready ? ['state-extremes', 'cities', 'districts', 'states'] : ['cities', 'states'];
     const kind = pick(kinds);
     if (kind === 'state-extremes') {
       const st = pick([...I.feat[0].keys()].filter(id => X.districts.filter(d => d && d[1] === id).length >= 6)),
         ds = X.districts
-          .map((d, k) => (d && d[1] === st && C.d.get(k + 1) ? [k + 1, R.lit(C.d.get(k + 1))] : null))
+          .map((d, k) => (d && d[1] === st && C.d.get(k + 1) ? [k + 1, C.d.get(k + 1).lit] : null))
           .filter(Boolean)
           .sort((a, b) => b[1] - a[1]);
-      return { items: ['d:' + ds[0][0], 'd:' + ds.at(-1)[0]], why: `Same state, far apart: the most and least literate districts of ${nm(st)}.` };
+      return { items: ['d:' + ds[0][0], 'd:' + ds.at(-1)[0]], why: `Same state, far apart: the districts of ${nm(st)} where most and fewest women can read.` };
     }
     if (kind === 'cities') {
       const T = TOWNS(),
@@ -718,13 +705,13 @@ export function createCompare(app) {
         cand = T.map((t, i) => [i, Math.abs(Math.log(t[3] / T[a][3])), Math.abs(H().pointInfo(t[1], t[2]).e - H().pointInfo(T[a][1], T[a][2]).e)])
           .filter(q => q[0] !== a && q[1] < 0.15)
           .sort((p, q) => q[2] - p[2]);
-      if (cand.length) return { items: ['c:' + a, 'c:' + cand[0][0]], why: 'About as many people, very different ground.' };
+      if (cand.length) return { items: ['c:' + a, 'c:' + cand[0][0]], why: 'Cities of a similar size, on very different ground.' };
     }
     if (kind === 'districts') {
       const rows = X.districts.map((d, k) => (d && C.d.get(k + 1) ? [k + 1, C.d.get(k + 1)] : null)).filter(Boolean),
         a = pick(rows),
-        cand = rows.filter(q => q[0] !== a[0] && Math.abs(Math.log(q[1].pop / a[1].pop)) < 0.1).sort((p, q) => Math.abs(q[1].toilet - a[1].toilet) - Math.abs(p[1].toilet - a[1].toilet));
-      if (cand.length) return { items: ['d:' + a[0], 'd:' + cand[0][0]], why: 'As many people, very different homes.' };
+        cand = rows.filter(q => q[0] !== a[0] && Math.abs(q[1].lit - a[1].lit) < 2).sort((p, q) => Math.abs(q[1].toilet - a[1].toilet) - Math.abs(p[1].toilet - a[1].toilet));
+      if (cand.length) return { items: ['d:' + a[0], 'd:' + cand[0][0]], why: 'As many women can read, but the homes are very different.' };
     }
     const ss = H().stateStats(),
       ids = [...I.feat[0].keys()],
@@ -737,28 +724,22 @@ export function createCompare(app) {
 
   // ================= inside: every district of the chosen states or zones on one measure =================
   const DM = {
-    toilet: ['Homes with a toilet', r => r.toilet, pct],
-    elec: ['Homes with electric light', r => r.elec, pct],
-    lpg: ['Homes cooking with gas (LPG)', r => r.lpg, pct],
-    tap: ['Homes with tap water', r => r.tap, pct],
-    phone: ['Homes with a phone', r => r.phone, pct],
-    lit: ['Can read and write (all ages)', r => (r.literate / r.pop) * 100, pct],
-    gap: ['Reading gap, men minus women (points)', r => (r.litM / r.male - r.litF / r.female) * 100, v => v.toFixed(0)],
-    sex: ['Women per 1,000 men', r => (r.female / r.male) * 1000, v => String(Math.round(v))],
-    pop: ['People', r => r.pop, people],
-    dens: ['People per km²', (r, id, area) => r.pop / area, v => fmt(Math.round(v))],
+    toilet: ['Improved toilet at home', r => r.toilet, pct],
+    elec: ['Electricity at home', r => r.elec, pct],
+    fuel: ['Clean cooking fuel', r => r.fuel, pct],
+    water: ['Improved drinking water', r => r.water, pct],
+    cover: ['Homes with health cover', r => r.cover, pct],
+    lit: ['Women who can read', r => r.lit, pct],
+    school: ['Women with ten years of school', r => r.school, pct],
+    sex: ['Women per 1,000 men', r => r.sex, v => fmt(Math.round(v))],
   };
   let mode = 'side',
     dm = 'toilet',
     why = '',
     rad = 100;
-  const dval = (id, r) => {
-    const f = DM[dm][1];
-    if (dm === 'dens') return dLand.get(id) ? f(r, id, dLand.get(id).area) : NaN;
-    return f(r);
-  };
+  const dval = (id, r) => DM[dm][1](r);
   function districtsOf(it) {
-    const C = H().CEN,
+    const C = H().PPL,
       out = [];
     X.districts.forEach((d, k) => {
       if (!d || !it.ids.includes(d[1])) return;
@@ -771,25 +752,25 @@ export function createCompare(app) {
     return out.sort((a, b) => b.v - a.v);
   }
   function itemValue(it) {
-    const r = census(it);
+    const r = figures(it);
     if (!r) return NaN;
-    return dm === 'dens' ? r.pop / land(it).area : DM[dm][1](r);
+    return DM[dm][1](r);
   }
   function indiaValue() {
-    const a = H().CEN?.all;
-    return !a ? NaN : dm === 'dens' ? a.pop / H().TOTAL : dm === 'pop' ? NaN : DM[dm][1](a);
+    const a = H().PPL?.all;
+    return a ? DM[dm][1](a) : NaN;
   }
   function strip(its, groups, W) {
     const all = groups.flat().map(d => d.v),
       iv = indiaValue(),
       dom = d3.extent([...all, ...(Number.isFinite(iv) ? [iv] : [])]),
       L = W < 500 ? 84 : 150,
-      lg = dm === 'dens' || dm === 'pop',
-      x = (lg ? d3.scaleLog([Math.max(1, dom[0]), dom[1]], [L, W - 30]) : d3.scaleLinear(dom, [L, W - 30])).nice(),
+      x = d3.scaleLinear(dom, [L, W - 30]).nice(),
       rowH = 38,
       Hh = its.length * rowH + 34,
       f = DM[dm][2];
-    const ticks = (lg ? x.ticks().filter(t => [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8].includes(t)) : x.ticks(W < 500 ? 4 : 7))
+    const ticks = x
+      .ticks(W < 500 ? 4 : 7)
       .map(t => `<line x1="${x(t)}" x2="${x(t)}" y1="18" y2="${Hh - 14}" stroke="#ebedf0"/><text x="${x(t)}" y="${Hh - 2}" text-anchor="middle" class="sxt">${f(t)}</text>`)
       .join('');
     const rows = its
@@ -812,7 +793,7 @@ export function createCompare(app) {
     const ind = Number.isFinite(iv)
       ? `<line x1="${x(iv)}" x2="${x(iv)}" y1="14" y2="${Hh - 14}" stroke="#63636b" stroke-dasharray="4 3"/><text x="${x(iv)}" y="11" text-anchor="middle" class="sxt">India ${f(iv)}</text>`
       : '';
-    return `<svg class="cmpstrip" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Every district as a dot, one row per item">${ticks}${ind}${rows}</svg><p class="note" style="margin-top:2px">${lg ? 'Log scale: each step is ten times the last. ' : ''}Each dot is a district; the black tick is the ${its.some(i => i.group) ? 'state or zone' : 'state'} figure${Number.isFinite(iv) ? '; the dashed line is India' : ''}.</p>`;
+    return `<svg class="cmpstrip" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Every district as a dot, one row per item">${ticks}${ind}${rows}</svg><p class="note" style="margin-top:2px">Each dot is a district; the black tick is the ${its.some(i => i.group) ? 'state or zone' : 'state'} figure${Number.isFinite(iv) ? '; the dashed line is India' : ''}.</p>`;
   }
   function insideSentences(its, groups) {
     const f = DM[dm][2],
@@ -858,7 +839,7 @@ export function createCompare(app) {
   function insideHTML(its, W, bigV) {
     const groups = its.map(districtsOf),
       f = DM[dm][2],
-      sel = `<label class="tlbl" for="cmpDm">Measure, by district (2011)</label><select id="cmpDm" class="cmpdm">${Object.entries(DM)
+      sel = `<label class="tlbl" for="cmpDm">Measure, by district</label><select id="cmpDm" class="cmpdm">${Object.entries(DM)
         .map(([k, [t]]) => `<option value="${k}"${k === dm ? ' selected' : ''}>${esc(t)}</option>`)
         .join('')}</select>`;
     let list = '';
@@ -876,25 +857,18 @@ export function createCompare(app) {
   }
 
   // ================= difference map: every district against one place, on one measure =================
-  const DBANDS = { pct: [15, 5, 'points'], gap: [8, 3, 'points'], sex: [60, 20, 'per 1,000'] };
+  const DBANDS = { pct: [15, 5, 'points'], sex: [60, 20, 'per 1,000'] };
   const DCOL = DIVERGING;
-  const ratioM = () => dm === 'pop' || dm === 'dens';
   function refValue(it) {
-    const r = census(it);
+    const r = figures(it);
     if (!r) return NaN;
-    if (dm === 'dens')
-      return it.type === 'city' ? (cityDistrict(it) && dLand.get(cityDistrict(it)) ? r.pop / dLand.get(cityDistrict(it)).area : NaN) : r.pop / land(it).area;
     return DM[dm][1](r);
   }
   function diffData(it) {
     const ref = refValue(it),
-      C = H().CEN,
-      [far, nearB, unit] = DBANDS[dm === 'gap' ? 'gap' : dm === 'sex' ? 'sex' : 'pct'],
+      C = H().PPL,
+      [far, nearB, unit] = DBANDS[dm === 'sex' ? 'sex' : 'pct'],
       band = v => {
-        if (ratioM()) {
-          const q = v / ref;
-          return q < 0.5 ? 0 : q < 0.9 ? 1 : q <= 1.1 ? 2 : q <= 2 ? 3 : 4;
-        }
         const d = v - ref;
         return d < -far ? 0 : d < -nearB ? 1 : d <= nearB ? 2 : d <= far ? 3 : 4;
       };
@@ -905,14 +879,12 @@ export function createCompare(app) {
       const v = dval(k + 1, r);
       if (Number.isFinite(v)) ds.push({ id: k + 1, n: dname(d[0], d[1]), st: d[1], v, b: band(v) });
     });
-    const labs = ratioM()
-      ? ['under half', 'lower', 'about the same (±10%)', 'higher', 'over twice']
-      : [`${far}+ ${unit} lower`, `${nearB}–${far} lower`, `within ±${nearB}`, `${nearB}–${far} higher`, `${far}+ ${unit} higher`];
+    const labs = [`${far}+ ${unit} lower`, `${nearB}–${far} lower`, `within ±${nearB}`, `${nearB}–${far} higher`, `${far}+ ${unit} higher`];
     return { ref, ds, f: DM[dm][2], labs };
   }
   function diffHTML(it) {
     const { ref, ds, f, labs } = diffData(it);
-    const sel = `<label class="tlbl" for="cmpDm">Measure, by district (2011)</label><select id="cmpDm" class="cmpdm">${Object.entries(DM)
+    const sel = `<label class="tlbl" for="cmpDm">Measure, by district</label><select id="cmpDm" class="cmpdm">${Object.entries(DM)
       .map(([k, [t]]) => `<option value="${k}"${k === dm ? ' selected' : ''}>${esc(t)}</option>`)
       .join('')}</select>`;
     if (!Number.isFinite(ref)) return sel + `<p class="note">No ${esc(DM[dm][0].toLowerCase())} figure for ${esc(it.name)}. Try another measure or place.</p>`;
@@ -934,7 +906,7 @@ export function createCompare(app) {
       `<ul class="cmps"><li>Of ${ds.length} districts, ${hi} are higher and ${lo} lower than ${esc(it.name)}.</li><li>${cnt[2]} are about the same; ${cnt[0] + cnt[4]} are far off one way or the other.</li></ul>` +
       `<div class="bars dbars dbands">${bars}</div>` +
       `<p class="lbl cmpcap">Closest to ${esc(it.name)}</p><div class="cmpnear">${near.map(d => `<button class="pill" data-add="d:${d.id}">${esc(d.n)} <small>${f(d.v)}</small></button>`).join('')}</div>` +
-      `<div class="row"><button class="pill" id="cmpLink">Share</button></div><p class="note">Districts on 2011 boundaries, Census of India 2011. Colours show how far each district is from ${esc(it.name)}, not whether higher is better.${ratioM() ? ' People and crowding compare as ratios.' : ''} Tap a district above to add it to the comparison. Only the first item is used here.</p>`
+      `<div class="row"><button class="pill" id="cmpLink">Share</button></div><p class="note">National Family Health Survey, 2019–21. Colours show how far each district is from ${esc(it.name)}, not whether higher is better. Tap a district above to add it to the comparison. Only the first item is used here.</p>`
     );
   }
 
@@ -1057,7 +1029,7 @@ export function createCompare(app) {
         fold +
         (ar.length < its.length ? '<p class="note">Cities and single districts are left out here: this view spreads out every district of a state or zone.</p>' : '') +
         insideHTML(ar, 340) +
-        `<div class="row"><button class="pill dark" id="cmpBig">Open large</button><button class="pill" id="cmpLink">Share</button></div><p class="note">Districts on 2011 boundaries, Census of India 2011.${dm === 'dens' ? ' District areas are measured on this map’s ~9 km grid, so figures for small city districts are rough.' : ''}</p>`
+        `<div class="row"><button class="pill dark" id="cmpBig">Open large</button><button class="pill" id="cmpLink">Share</button></div><p class="note">National Family Health Survey, 2019–21.</p>`
       );
     }
     if (its.length < 2)
@@ -1077,7 +1049,7 @@ export function createCompare(app) {
       between(its, 340) +
       table(its, false) +
       (tw ? twinHTML(tw) : '') +
-      `<div class="row"><button class="pill" id="cmpBig">Open large</button><button class="pill" id="cmpCard">Save as a picture</button><button class="pill" id="cmpLink">Share</button><button class="pill" data-surprise>Surprise me</button></div><p class="note">▲ highest and ▼ lowest of these. Under each value: rank among the 36 states and UTs, a district's rank in its state and in India, a city's rank among the ${TOWNS().length} cities on this map, or a zone's share of India. City rows marked “its district” use the census figures of the district the city sits in. Land and border numbers are measured on this map; people and homes from the 2011 Census.</p>`
+      `<div class="row"><button class="pill" id="cmpBig">Open large</button><button class="pill" id="cmpCard">Save as a picture</button><button class="pill" id="cmpLink">Share</button><button class="pill" data-surprise>Surprise me</button></div><p class="note">▲ highest and ▼ lowest of these. Under each value: rank among the 36 states and UTs, a district's rank in its state and in India, a city's rank among the ${TOWNS().length} cities on this map, or a zone's share of India. City rows marked “its district” use the figures of the district the city sits in. Land and border numbers are measured on this map; people are the official projection for 2026; homes and reading are from the National Family Health Survey, 2019–21.</p>`
     );
   }
   function twinHTML(it) {
@@ -1093,7 +1065,7 @@ export function createCompare(app) {
     document.body.insertAdjacentHTML(
       'beforeend',
       mode === 'inside'
-        ? `<div class="cmpbigwrap" role="dialog" aria-modal="true" aria-label="District comparison"><div class="cmpbig"><button class="pill dark cmpclose" id="cmpClose">Close</button><h2>${esc(DM[dm][0])}, by district</h2><p class="note" style="margin-top:0">${esc(ar.map(it => it.name).join(' · '))} · Census 2011</p>${insideHTML(ar, 900, true)}</div></div>`
+        ? `<div class="cmpbigwrap" role="dialog" aria-modal="true" aria-label="District comparison"><div class="cmpbig"><button class="pill dark cmpclose" id="cmpClose">Close</button><h2>${esc(DM[dm][0])}, by district</h2><p class="note" style="margin-top:0">${esc(ar.map(it => it.name).join(' · '))} · National Family Health Survey, 2019–21</p>${insideHTML(ar, 900, true)}</div></div>`
         : `<div class="cmpbigwrap" role="dialog" aria-modal="true" aria-label="Comparison"><div class="cmpbig"><button class="pill dark cmpclose" id="cmpClose">Close</button><h2>${esc(its.map(it => it.name).join(' · '))}</h2>${sentences(its, points())}${shapes(its, 900)}${circles(its, 900)}${between(its, 900)}${table(its, true)}<p class="note">▲ highest and ▼ lowest of these. The India column shows the national figure where there is one.</p></div></div>`,
     );
     const close = () => document.querySelector('.cmpbigwrap')?.remove();
@@ -1182,8 +1154,8 @@ export function createCompare(app) {
     });
     g.fillStyle = '#63636b';
     g.font = `15px ${sans}`;
-    g.fillText('Classic India · people and homes: Census of India 2011 · land: measured on the map', 70, Hc - 76);
-    if (its.some(it => it.type === 'city')) g.fillText('A city’s population is its own; its reading, homes and women-per-men figures are those of the district it sits in.', 70, Hc - 52);
+    g.fillText('Classic India · people: official projection, 2026 · homes and reading: Family Health Survey, 2019–21 · land: measured on the map', 70, Hc - 76);
+    if (its.some(it => it.type === 'city')) g.fillText('A city’s reading and homes figures are those of the district it sits in.', 70, Hc - 52);
     c.toBlob(b => b && I.save(b, 'compare-' + its.map(it => it.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).join('-vs-').slice(0, 80) + '.png'), 'image/png');
   }
 
@@ -1443,7 +1415,7 @@ export function createCompare(app) {
     mapPick,
     districtLand: async () => (await prep(), dLand),
     // pieces the two-map view reuses
-    parts: () => ({ item, census, land, ringsOf, DM, dLand, prep, cityDistrict, areaStats, dname, COL, TYPE, AREAL, listOf, points, find, info, where }),
+    parts: () => ({ item, figures, land, ringsOf, DM, dLand, prep, cityDistrict, areaStats, dname, COL, TYPE, AREAL, listOf, points, find, info, where }),
 
     setMode: async (m, d) => {
       mode = m;

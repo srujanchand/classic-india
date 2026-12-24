@@ -2,15 +2,14 @@
 // (cities among the 213 cities, districts among districts, states among states).
 // Everything is worked out once, in the browser, from the map's own ~9 km grid:
 //   - airports, sea ports, railways and main roads (Natural Earth, data/infra.json)
-//   - people: each district's 2011 census count spread over its land, with the big towns placed where they are
+//   - reading, school and homes: the National Family Health Survey, 2019-21, by district
 //   - height and slope from the elevation grid, distance to the sea from the coastline
 //   - built-up land from Natural Earth's urban areas
 // A city's "place" is the land within 50 km of it; a district, state or zone is its own land.
-import { fmt, people } from '../core/stats.js';
+import { fmt } from '../core/stats.js';
 
 const pct0 = v => Math.round(v) + '%';
 const kmF = v => fmt(Math.round(v)) + ' km';
-const ppl = people;
 
 // [key, label, direction (+1 more is higher on the scale), format, short label]
 export const DIMS = [
@@ -27,12 +26,9 @@ export const DIMS = [
   },
   {
     k: 'reach',
-    n: 'Market reach',
-    d: 'How many people live within reach',
-    subs: [
-      ['reach', 'People within 100 km', 1, ppl, 'people within 100 km'],
-      ['big', 'Million-plus cities within 250 km', 1, v => (v < 10 ? v.toFixed(1) : String(Math.round(v))), 'big cities nearby'],
-    ],
+    n: 'Big cities nearby',
+    d: 'How many large cities are close by',
+    subs: [['big', 'Million-plus cities within 250 km', 1, v => (v < 10 ? v.toFixed(1) : String(Math.round(v))), 'big cities nearby']],
   },
   {
     k: 'land',
@@ -46,32 +42,30 @@ export const DIMS = [
   {
     k: 'learn',
     n: 'Learning',
-    d: 'Reading and writing, for everyone and for women',
+    d: 'Women who can read, and who finished ten years of school',
     subs: [
-      ['lit', 'Can read and write', 1, pct0, 'reading'],
-      ['litF', 'Women who read', 1, pct0, 'women reading'],
-      ['gap', 'Reading gap, men minus women', -1, v => v.toFixed(0) + ' pts', 'a small reading gap'],
+      ['lit', 'Women who can read', 1, pct0, 'reading'],
+      ['school', 'Women with ten years of school', 1, pct0, 'years in school'],
     ],
   },
   {
     k: 'homes',
     n: 'Homes',
-    d: 'Electricity, toilets, cooking gas, tap water and phones',
+    d: 'Electricity, toilets, cooking fuel, drinking water and health cover',
     subs: [
-      ['elec', 'Electric light', 1, pct0, 'electricity'],
-      ['toilet', 'Toilet at home', 1, pct0, 'toilets'],
-      ['lpg', 'Cooking gas', 1, pct0, 'cooking gas'],
-      ['tap', 'Tap water', 1, pct0, 'tap water'],
-      ['phone', 'Phone', 1, pct0, 'phones'],
+      ['elec', 'Electricity at home', 1, pct0, 'electricity'],
+      ['toilet', 'Improved toilet at home', 1, pct0, 'toilets'],
+      ['fuel', 'Clean cooking fuel', 1, pct0, 'clean cooking'],
+      ['water', 'Improved drinking water', 1, pct0, 'drinking water'],
+      ['cover', 'Homes with health cover', 1, pct0, 'health cover'],
     ],
   },
   {
     k: 'urban',
     n: 'Built up',
-    d: 'How much land is built on, and how crowded it is',
+    d: 'How much of the land is built on',
     subs: [
       ['urban', 'Built-up land', 1, v => (v < 0.05 ? '0' : v < 10 ? v.toFixed(1) : Math.round(v)) + '%', 'built-up land'],
-      ['dens', 'People per km²', 1, v => fmt(Math.round(v)), 'crowding'],
     ],
   },
 ];
@@ -86,7 +80,7 @@ export const fmtOf = k => FMT[k] || (v => String(v));
 export const PEER = { city: 'cities', district: 'districts', state: 'states', zone: 'states', area: 'districts', radius: 'districts' };
 
 // accumulator slots
-const A = 0, AIR = 1, PORT = 2, COAST = 3, RAIL = 4, ROAD = 5, REACH = 6, BIG = 7, FLAT = 8, SLOPE = 9, ELEV = 10, URB = 11, LOWC = 12, POP = 13, NS = 14;
+const A = 0, AIR = 1, PORT = 2, COAST = 3, RAIL = 4, ROAD = 5, BIG = 6, FLAT = 7, SLOPE = 8, ELEV = 9, URB = 10, LOWC = 11, NS = 12;
 
 export function createCityLens(app) {
   const d3 = window.d3,
@@ -100,15 +94,15 @@ export function createCityLens(app) {
     building = (async () => {
       const C = app.compare.parts(),
         H = app.vfacts.helpers();
-      const [inf, CEN] = await Promise.all([fetch('data/infra.json').then(r => r.json()), H.loadCensus(), app.sr.load(1), C.prep(), app.inspect.districts()]);
+      const [inf, PPL] = await Promise.all([fetch('data/infra.json').then(r => r.json()), H.loadPeople(), app.sr.load(1), C.prep(), app.inspect.districts()]);
       await new Promise(r => setTimeout(r, 0));
-      L = compute(inf, CEN || H.CEN, C);
+      L = compute(inf, PPL || H.PPL, C);
       return L;
     })();
     return building;
   }
 
-  function compute(inf, CEN, C) {
+  function compute(inf, PPL, C) {
     const { W, H: GH, R, lon0, lat1, E } = D,
       N = W * GH,
       sy = 111.32 / R,
@@ -226,66 +220,16 @@ export function createCityLens(app) {
     const did = new Int16Array(n),
       nd = X.districts.length;
     for (let j = 0; j < n; j++) did[j] = app.sr.idAt(1, lo[j], la[j]) || 0;
-    // people per cell: big towns where they are, the rest of each district spread over its land
-    const dArea = new Float64Array(nd + 2),
-      pop = new Float32Array(n),
-      townPop = new Float64Array(nd + 2),
-      townAt = [];
-    // people lean towards built-up land: a fully built-up cell gets 16 times the share of an empty one
-    const wA = new Float32Array(n);
-    for (let j = 0; j < n; j++) wA[j] = area[j] * (1 + 15 * urb[j]);
-    for (let j = 0; j < n; j++) dArea[did[j]] += wA[j];
-    X.towns.forEach(t => {
-      const c = geo.cellAt(t[1], t[2]),
-        j = c >= 0 ? idx[c] : -1,
-        dd = j >= 0 ? did[j] : app.sr.idAt(1, t[1], t[2]) || 0;
-      townAt.push([j, dd, t[3] || 0]);
-      townPop[dd] += t[3] || 0;
-    });
-    const dPop = id => CEN?.d.get(id)?.pop || 0,
-      scaleT = new Float64Array(nd + 2).fill(1);
-    for (let id = 1; id <= nd; id++) if (townPop[id] > dPop(id) && townPop[id] > 0) scaleT[id] = dPop(id) / townPop[id];
-    townAt.forEach(([j, dd, p]) => j >= 0 && dd && (pop[j] += p * scaleT[dd]));
-    const orphan = [];
-    for (let id = 1; id <= nd; id++) {
-      const rest = Math.max(0, dPop(id) - townPop[id] * scaleT[id]);
-      if (!dArea[id] && rest) orphan.push(id);
-    }
-    for (let j = 0; j < n; j++) {
-      const id = did[j];
-      if (id && dArea[id]) pop[j] += (Math.max(0, dPop(id) - townPop[id] * scaleT[id]) * wA[j]) / dArea[id];
-    }
-    // districts too small for the grid: their people go to the cell at their centre
-    const tinyCell = new Map();
-    for (const id of [...orphan, ...X.districts.map((d, k) => k + 1).filter(id => d3 && !dArea[id])]) {
-      const d = X.districts[id - 1];
-      if (!d) continue;
+    // districts too small for the grid use the cell at their centre
+    const seen = new Uint8Array(nd + 2),
+      tinyCell = new Map();
+    for (let j = 0; j < n; j++) seen[did[j]] = 1;
+    X.districts.forEach((d, k) => {
+      if (!d || seen[k + 1]) return;
       const c = geo.cellAt(d[2], d[3]),
         j = c >= 0 ? idx[c] : -1;
-      if (j < 0) continue;
-      tinyCell.set(id, j);
-      if (orphan.includes(id)) pop[j] += dPop(id);
-    }
-    // people within 100 km of every cell, with row prefix sums
-    const pg = new Float64Array(N);
-    for (let j = 0; j < n; j++) pg[cells[j]] = pop[j];
-    const pre = new Float64Array(GH * (W + 1));
-    for (let y = 0; y < GH; y++) for (let x = 0; x < W; x++) pre[y * (W + 1) + x + 1] = pre[y * (W + 1) + x] + pg[y * W + x];
-    const diskSum = (x, y, rk) => {
-      let s = 0;
-      const r = Math.ceil(rk / sy);
-      for (let dy = -r; dy <= r; dy++) {
-        const yy = y + dy;
-        if (yy < 0 || yy >= GH) continue;
-        const h = Math.sqrt(Math.max(0, rk * rk - (dy * sy) ** 2)) / sxOf(yy),
-          x0 = Math.max(0, Math.ceil(x - h)),
-          x1 = Math.min(W - 1, Math.floor(x + h));
-        if (x1 >= x0) s += pre[yy * (W + 1) + x1 + 1] - pre[yy * (W + 1) + x0];
-      }
-      return s;
-    };
-    const reach = new Float32Array(n);
-    cells.forEach((i, j) => (reach[j] = diskSum(i % W, (i / W) | 0, 100)));
+      if (j >= 0) tinyCell.set(k + 1, j);
+    });
     const bigs = X.towns.filter(t => t[3] >= 1e6).map(t => [t[1], t[2]]),
       big = new Float32Array(n);
     for (let j = 0; j < n; j++) {
@@ -305,14 +249,12 @@ export function createCityLens(app) {
       acc[COAST] += coast[j] * a;
       acc[RAIL] += rail[j] * w;
       acc[ROAD] += road[j] * w;
-      acc[REACH] += reach[j] * a;
       acc[BIG] += big[j] * a;
       if (slope[j] < 12) acc[FLAT] += a;
       acc[SLOPE] += slope[j] * a;
       acc[ELEV] += elev[j] * a;
       acc[URB] += urb[j] * a;
       if (elev[j] < 10 && coast[j] < 30) acc[LOWC] += a;
-      acc[POP] += pop[j] * w;
     };
     const dAcc = Array.from({ length: nd + 2 }, () => new Float64Array(NS));
     for (let j = 0; j < n; j++) if (did[j]) addCell(dAcc[did[j]], j);
@@ -368,43 +310,36 @@ export function createCityLens(app) {
           coast: acc[COAST] / a,
           rail: (acc[RAIL] / a) * 1000,
           road: (acc[ROAD] / a) * 1000,
-          reach: acc[REACH] / a,
           big: acc[BIG] / a,
           flat: (acc[FLAT] / a) * 100,
           slope: acc[SLOPE] / a,
           elev: acc[ELEV] / a,
           urban: (acc[URB] / a) * 100,
           lowc: (acc[LOWC] / a) * 100,
-          dens: acc[POP] / a,
         };
-      if (cen) {
-        m.lit = (cen.literate / cen.pop) * 100;
-        m.litF = (cen.litF / cen.female) * 100;
-        m.gap = (cen.litM / cen.male - cen.litF / cen.female) * 100;
-        for (const k of ['elec', 'toilet', 'lpg', 'tap', 'phone']) m[k] = cen[k];
-      }
+      if (cen) for (const k of ['lit', 'school', 'elec', 'toilet', 'fuel', 'water', 'cover']) m[k] = cen[k];
       return m;
     };
     // ---- peers
     const peers = { cities: [], districts: [], states: [] };
     X.towns.forEach((t, i) => {
       const it = C.item('c:' + i);
-      peers.cities.push({ k: 'c:' + i, name: t[0], at: [t[1], t[2]], m: metricsOf(diskAcc(t[1], t[2], 50), it ? C.census(it) : null) });
+      peers.cities.push({ k: 'c:' + i, name: t[0], at: [t[1], t[2]], m: metricsOf(diskAcc(t[1], t[2], 50), it ? C.figures(it) : null) });
     });
     X.districts.forEach((d, k) => {
-      if (!d || !CEN?.d.get(k + 1) || !dAcc[k + 1][A]) return;
-      peers.districts.push({ k: 'd:' + (k + 1), name: C.dname(d[0], d[1]), at: [d[2], d[3]], m: metricsOf(dAcc[k + 1], CEN.d.get(k + 1)) });
+      if (!d || !PPL?.d.get(k + 1) || !dAcc[k + 1][A]) return;
+      peers.districts.push({ k: 'd:' + (k + 1), name: C.dname(d[0], d[1]), at: [d[2], d[3]], m: metricsOf(dAcc[k + 1], PPL.d.get(k + 1)) });
     });
-    for (const [s, acc] of stateAcc) if (CEN?.s.get(s) && acc[A]) peers.states.push({ k: s, name: app.D.names[s - 1], m: metricsOf(acc, CEN.s.get(s)) });
+    for (const [s, acc] of stateAcc) if (PPL?.s.get(s) && acc[A]) peers.states.push({ k: s, name: app.D.names[s - 1], m: metricsOf(acc, PPL.s.get(s)) });
     const keys = DIMS.flatMap(d => d.subs.map(s => s[0])),
       sorted = {};
     for (const [p, list] of Object.entries(peers)) {
       sorted[p] = {};
       for (const k of keys) sorted[p][k] = Float64Array.from(list.map(q => q.m[k]).filter(Number.isFinite)).sort();
     }
-    const india = metricsOf(all, CEN?.all);
-    const ctx = { cells, n, lo, la, pop, area, did, km, idx, W, GH, R, lon0, lat1, sy, sxOf, tinyCell };
-    const out = { peers, sorted, india, dAcc, stateAcc, diskAcc, polyAcc, metricsOf, ctx, sumAcc, C, CEN, ports: inf.ports || [] };
+    const india = metricsOf(all, PPL?.all);
+    const ctx = { cells, n, lo, la, area, did, km, idx, W, GH, R, lon0, lat1, sy, sxOf, tinyCell };
+    const out = { peers, sorted, india, dAcc, stateAcc, diskAcc, polyAcc, metricsOf, ctx, sumAcc, C, PPL, ports: inf.ports || [] };
     // dimension scores for every peer (for "places like this")
     for (const [p, list] of Object.entries(peers)) for (const q of list) q.dims = dimScores(out, p, q.m).map(d => d.score);
     return out;
@@ -439,7 +374,7 @@ export function createCityLens(app) {
     const acc = accOf(it);
     if (!acc || !acc[A]) return null;
     const peer = PEER[it.type] || 'districts',
-      m = L.metricsOf(acc, L.C.census(it)),
+      m = L.metricsOf(acc, L.C.figures(it)),
       dims = dimScores(L, peer, m);
     return { it, peer, n: L.peers[peer].length, m, dims, own: it.type === 'city' || it.type === 'district' || it.type === 'state' };
   }
@@ -455,73 +390,5 @@ export function createCityLens(app) {
       .slice(0, k)
       .map(([q, dd]) => ({ k: q.k, name: q.name, d: dd }));
   }
-  // the grid cells that make up a place
-  function cellsOf(it) {
-    const { n, did, lo, la, km, idx, W, GH, R, lon0, lat1, sy, tinyCell } = L.ctx,
-      out = [];
-    const disk = (plo, pla, rk) => {
-      const x = Math.round((plo - lon0) * R),
-        y = Math.round((lat1 - pla) * R),
-        r = Math.ceil(rk / sy);
-      for (let dy = -r; dy <= r; dy++)
-        for (let dx = -r * 2; dx <= r * 2; dx++) {
-          const xx = x + dx,
-            yy = y + dy;
-          if (xx < 0 || yy < 0 || xx >= W || yy >= GH) continue;
-          const j = idx[yy * W + xx];
-          if (j >= 0 && km(plo, pla, lo[j], la[j]) <= rk) out.push(j);
-        }
-    };
-    if (it.type === 'city') disk(it.lo, it.la, 50);
-    else if (it.type === 'radius') disk(it.lo, it.la, it.km);
-    else if (it.type === 'area') {
-      for (let j = 0; j < n; j++) if (d3.polygonContains(it.poly, [lo[j], la[j]])) out.push(j);
-    } else {
-      const want = it.type === 'district' ? new Set([it.id]) : new Set(X.districts.map((d, k) => (d && it.ids.includes(d[1]) ? k + 1 : 0)).filter(Boolean));
-      for (let j = 0; j < n; j++) if (want.has(did[j])) out.push(j);
-      if (!out.length && it.type === 'district' && tinyCell.has(it.id)) out.push(tinyCell.get(it.id));
-    }
-    return out;
-  }
-  // how bunched up the people are: the share of people on the most crowded tenth of the land
-  function concentration(it, frac = 0.1) {
-    if (!L || !it) return NaN;
-    const { pop, area } = L.ctx,
-      js = cellsOf(it);
-    if (js.length < 10) return NaN;
-    const tot = js.reduce((s, j) => s + area[j], 0),
-      ptot = js.reduce((s, j) => s + pop[j], 0);
-    if (!ptot) return NaN;
-    js.sort((a, b) => pop[b] / area[b] - pop[a] / area[a]);
-    let a = 0,
-      p = 0;
-    for (const j of js) {
-      if (a >= tot * frac) break;
-      const take = Math.min(1, (tot * frac - a) / area[j]);
-      a += area[j] * take;
-      p += pop[j] * take;
-    }
-    return (p / ptot) * 100;
-  }
-  // people living within each distance (0–300 km) of a point
-  function catchment(plo, pla, maxKm = 300, step = 10) {
-    const { idx, W, GH, R, lon0, lat1, sy, km, lo, la, pop } = L.ctx,
-      bins = new Float64Array(Math.ceil(maxKm / step) + 1),
-      x = Math.round((plo - lon0) * R),
-      y = Math.round((lat1 - pla) * R),
-      r = Math.ceil(maxKm / sy);
-    for (let dy = -r; dy <= r; dy++)
-      for (let dx = -r * 2; dx <= r * 2; dx++) {
-        const xx = x + dx,
-          yy = y + dy;
-        if (xx < 0 || yy < 0 || xx >= W || yy >= GH) continue;
-        const j = idx[yy * W + xx];
-        if (j < 0) continue;
-        const d = km(plo, pla, lo[j], la[j]);
-        if (d <= maxKm) bins[Math.ceil(d / step)] += pop[j];
-      }
-    let s = 0;
-    return Array.from(bins, (b, i) => [i * step, (s += b)]);
-  }
-  return { build, profile, like, catchment, concentration, ready: () => !!L, get L() { return L; }, DIMS, EXTRA };
+  return { build, profile, like, ready: () => !!L, get L() { return L; }, DIMS, EXTRA };
 }

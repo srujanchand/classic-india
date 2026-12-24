@@ -1,7 +1,7 @@
 // Compare studio: a page of its own for comparing two places of any kind (state, zone, district, city, drawn area).
 // Four tabs:
 //   Overview   six scores on a spider chart, who is ahead where (with the measures behind each score),
-//              the biggest differences in words, people within reach, and places like each one
+//              the biggest differences in words, and places like each one
 //   Maps       two live maps on one colour scale, or the second laid over the first at true size
 //   Scorecard  every measure side by side, with India marked
 //   Districts  every district of both places on one strip, and ranked lists
@@ -25,16 +25,14 @@ export function createStudio(app) {
     SURF = '#ffffff',
     MEAS = [
       ['none', 'Just the map'],
-      ['lit', 'Reading'],
-      ['toilet', 'Toilets'],
+      ['lit', 'Women who can read'],
+      ['school', 'Ten years of school'],
+      ['toilet', 'Good toilet'],
       ['elec', 'Electricity'],
-      ['lpg', 'Cooking gas'],
-      ['tap', 'Tap water'],
-      ['phone', 'Phones'],
+      ['fuel', 'Clean cooking'],
+      ['water', 'Drinking water'],
+      ['cover', 'Health cover'],
       ['sex', 'Women per 1,000 men'],
-      ['gap', 'Reading gap'],
-      ['dens', 'Crowding'],
-      ['pop', 'People'],
     ],
     TABS = [
       ['overview', 'Overview'],
@@ -101,10 +99,9 @@ export function createStudio(app) {
       H = app.vfacts.helpers(),
       out = new Map();
     X.districts.forEach((d, k) => {
-      const r = d && H.CEN?.d.get(k + 1);
+      const r = d && H.PPL?.d.get(k + 1);
       if (!r) return;
-      const a = S.C.dLand.get(k + 1),
-        v = m === 'dens' ? (a ? r.pop / a.area : NaN) : S.C.DM[m][1](r);
+      const v = S.C.DM[m][1](r);
       if (Number.isFinite(v)) out.set(k + 1, v);
     });
     return out;
@@ -220,13 +217,13 @@ export function createStudio(app) {
     S.sync = false;
   }
 
-  // ---------- scorecard rows: map measurements, census, and the lens measures
-  const RATIO = { area: 1, pop: 1, dens: 1, dist: 1, reach: 1, rail: 1, road: 1, epc: 1, esdp: 1 },
+  // ---------- scorecard rows: map measurements, homes and reading, and the lens measures
+  const RATIO = { area: 1, pop: 1, dens: 1, dist: 1, rail: 1, road: 1, epc: 1, esdp: 1 },
     METRES = { mean: 1, here: 1, max: 1 },
-    PTS = { egr: 2.5, eagri: 10, eind: 10, esvc: 10, lit: 12, toilet: 15, elec: 15, lpg: 15, tap: 15, phone: 15, low: 20, gap: 5, sex: 50, flat: 25, urban: 8, litF: 12 },
+    PTS = { egr: 2.5, eagri: 10, eind: 10, esvc: 10, lit: 12, litM: 12, school: 12, toilet: 15, elec: 15, fuel: 15, water: 15, cover: 20, low: 20, sex: 50, flat: 25, urban: 8 },
     KMS = { air: 120, port: 300, sea: 400 },
     LENS_ROWS = [
-      ['Connections and reach', ['air', 'Nearest airport'], ['port', 'Nearest sea port'], ['rail', 'Railway per 1,000 km²'], ['road', 'Main road per 1,000 km²'], ['reach', 'People within 100 km'], ['big', 'Million-plus cities within 250 km']],
+      ['Connections', ['air', 'Nearest airport'], ['port', 'Nearest sea port'], ['rail', 'Railway per 1,000 km²'], ['road', 'Main road per 1,000 km²'], ['big', 'Million-plus cities within 250 km']],
       ['Ground and building', ['flat', 'Flat land'], ['slope', 'Average slope'], ['urban', 'Built-up land'], ['lowc', 'Low land near the coast']],
     ];
   function scoreOf(key, a, b) {
@@ -283,7 +280,7 @@ export function createStudio(app) {
       case 'area':
         return `${hi.name} is ${x(vh / vl)} times the size of ${lo.name}.`;
       case 'pop':
-        return `${hi.name} had ${x(vh / vl)} times as many people as ${lo.name} in 2011.`;
+        return `${hi.name} has ${x(vh / vl)} times as many people as ${lo.name}.`;
       case 'dens':
         return `${hi.name} is ${x(vh / vl)} times as crowded: ${fmt(Math.round(vh))} people per km² against ${fmt(Math.round(vl))}.`;
       case 'dist':
@@ -309,8 +306,6 @@ export function createStudio(app) {
         return `${lo.name} is ${fmt(Math.round(vh - vl))} km closer to the sea.`;
       case 'sex':
         return `Women per 1,000 men: ${hi.name} ${Math.round(vh)}, ${lo.name} ${Math.round(vl)}.`;
-      case 'gap':
-        return `The gap between men and women who read is ${Math.round(vh - vl)} points wider in ${hi.name}.`;
       case 'air':
         return `An airport is closer to ${lo.name}: ${r.f(vl)} on average, against ${r.f(vh)}.`;
       case 'port':
@@ -319,8 +314,6 @@ export function createStudio(app) {
         return vl > 0.5 ? `${hi.name} has ${x(vh / vl)} times as much railway for its size.` : `${hi.name} has railways; ${lo.name} has almost none.`;
       case 'road':
         return vl > 0.5 ? `${hi.name} has ${x(vh / vl)} times as much main road for its size.` : `${hi.name} has main roads; ${lo.name} has almost none.`;
-      case 'reach':
-        return `${ppl(vh)} people live within 100 km of ${hi.name}, ${x(vh / vl)} times as many as around ${lo.name}.`;
       case 'big':
         return `${hi.name} has ${x(vh)} million-plus cities within 250 km; ${lo.name} has ${x(vl)}.`;
       case 'flat':
@@ -465,70 +458,6 @@ export function createStudio(app) {
       alike = by.filter(r => r.score < 0.12 && !RATIO[r.key] && !r.lens).map(r => r.label.replace(/ \(.*\)$/, '').toLowerCase());
     return { top, alike };
   }
-  function catchSVG(w = 720, h = 300) {
-    const [A, B] = S.its,
-      ca = app.city.catchment(...pointOf(A)),
-      cb = app.city.catchment(...pointOf(B)),
-      m = { t: 14, r: w < 500 ? 78 : 92, b: 34, l: 48 },
-      x = d3.scaleLinear([0, 300], [m.l, w - m.r]),
-      y = d3.scaleLinear([0, d3.max([...ca, ...cb], q => q[1]) * 1.05 || 1], [h - m.b, m.t]).nice(),
-      font = 'Inter, system-ui, sans-serif',
-      svg = d3.create('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('class', 'stcatch'),
-      at = k => [ca, cb].map(c => c.find(q => q[0] === k)?.[1] || 0);
-    svg.attr('aria-label', `People living within a distance. Within 50 km: ${A.name} ${ppl(at(50)[0])}, ${B.name} ${ppl(at(50)[1])}. Within 100 km: ${ppl(at(100)[0])} and ${ppl(at(100)[1])}. Within 300 km: ${ppl(at(300)[0])} and ${ppl(at(300)[1])}.`);
-    const gy = svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(v => (v ? +(v / 1e7).toFixed(1) + ' crore' : '0')));
-    gy.select('.domain').remove();
-    gy.selectAll('line').attr('stroke', '#ebedf0');
-    gy.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
-    const gx = svg.append('g').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).tickValues(w < 500 ? [0, 100, 200, 300] : [0, 50, 100, 150, 200, 250, 300]).tickFormat(v => v + ' km'));
-    gx.select('.domain').attr('stroke', '#cacad0');
-    gx.selectAll('line').attr('stroke', '#cacad0');
-    gx.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
-    const line = d3.line(q => x(q[0]), q => y(q[1])).curve(d3.curveMonotoneX);
-    [ca, cb].forEach((c, j) => svg.append('path').attr('d', line(c)).attr('fill', 'none').attr('stroke', col(j)).attr('stroke-width', 2.5));
-    // direct labels at the line ends, nudged apart
-    const ends = [ca, cb].map((c, j) => ({ j, y: y(c[c.length - 1][1]) }));
-    if (Math.abs(ends[0].y - ends[1].y) < 16) {
-      const mid = (ends[0].y + ends[1].y) / 2,
-        up = ends[0].y <= ends[1].y ? 0 : 1;
-      ends[up].y = mid - 8;
-      ends[1 - up].y = mid + 8;
-    }
-    ends.forEach(({ j, y: yy }) =>
-      svg
-        .append('text')
-        .attr('x', w - m.r + 6)
-        .attr('y', yy + 4)
-        .attr('font-family', font)
-        .attr('font-size', 12)
-        .attr('font-weight', 600)
-        .attr('fill', INK)
-        .text(S.its[j].name.length > 13 ? S.its[j].name.slice(0, 12) + '…' : S.its[j].name),
-    );
-    const cross = svg.append('g').attr('class', 'stx').style('display', 'none');
-    cross.append('line').attr('y1', m.t).attr('y2', h - m.b).attr('stroke', '#9a8f7c').attr('stroke-dasharray', '3 3');
-    const dots = [0, 1].map(j => cross.append('circle').attr('r', 5).attr('fill', col(j)).attr('stroke', SURF).attr('stroke-width', 2));
-    svg
-      .append('rect')
-      .attr('x', m.l)
-      .attr('y', m.t)
-      .attr('width', w - m.l - m.r)
-      .attr('height', h - m.t - m.b)
-      .attr('fill', 'transparent')
-      .on('pointermove', function (e) {
-        const [px] = d3.pointer(e, this),
-          k = Math.max(10, Math.min(300, Math.round(x.invert(px) / 10) * 10)),
-          v = at(k);
-        cross.style('display', null).attr('transform', `translate(${x(k)},0)`);
-        dots.forEach((d, j) => d.attr('cy', y(v[j])));
-        tip(e, `<b>Within ${k} km</b><span><i style="background:${A_COL}"></i>${esc(A.name)}<b>${ppl(v[0])}</b></span><span><i style="background:${B_COL}"></i>${esc(B.name)}<b>${ppl(v[1])}</b></span>`);
-      })
-      .on('pointerleave', () => {
-        cross.style('display', 'none');
-        untip();
-      });
-    return { node: svg.node(), at };
-  }
   function likeHTML(i) {
     const it = S.its[i],
       p = S.prof[i],
@@ -543,27 +472,18 @@ export function createStudio(app) {
     const { top, alike } = headlines(),
       [A, B] = S.its,
       cityNote = S.its.some(it => it.type === 'city') ? '<p class="note">A city’s scores cover the land within 50 km of it; its reading and homes figures are those of its district.</p>' : '',
-      areaNote = S.its.some(it => S.C.AREAL[it.type]) ? '<p class="note">People and homes for drawn areas and circles are estimates from the districts they cover.</p>' : '',
+      areaNote = S.its.some(it => S.C.AREAL[it.type]) ? '<p class="note">Homes and reading for drawn areas and circles are estimates from the districts they cover.</p>' : '',
       both = S.its.every(pointy);
     return `<div class="stgrid">
       <section class="stbox stspiderbox"><div class="stbh"><h2>Six scores</h2><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(A.name)}</span><span><i style="background:${B_COL}"></i>${esc(B.name)}</span></p></div><div class="stspwrap" id="stSpider"></div><p class="note">Each score is a rank from 0 to 100 among places of the same kind. 50, the dashed ring, is the middle.</p></section>
       <section class="stbox stleadsbox"><div class="stbh"><h2>Who’s ahead where</h2><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(A.name)}</span><span><i style="background:${B_COL}"></i>${esc(B.name)}</span><span><i class="ind"></i>Middle</span></p></div><div class="stleads">${leadsHTML()}</div><p class="note">Open a score to see the measures behind it and each place's rank.</p></section>
-      <section class="stbox"><h2>Biggest differences</h2>${top.length ? `<ul class="sthead">${top.map(r => `<li>${esc(sentence(r))}</li>`).join('')}</ul>` : '<p class="note">These two are close on most measures.</p>'}${alike.length ? `<p class="stalike"><b>Alike on</b> ${esc(alike.slice(0, 4).join(', '))}</p>` : ''}${concHTML()}${cityNote}${areaNote}</section>
-      <section class="stbox stcatchbox"><div class="stbh"><h2>${both ? 'People within reach' : 'Size and people'}</h2>${both ? `<p class="stkey"><span><i style="background:${A_COL}"></i>${esc(A.name)}</span><span><i style="background:${B_COL}"></i>${esc(B.name)}</span></p>` : ''}</div>${both ? '<div id="stCatch"></div><p class="stcsum" id="stCsum"></p>' : sizeHTML()}</section>
+      <section class="stbox"><h2>Biggest differences</h2>${top.length ? `<ul class="sthead">${top.map(r => `<li>${esc(sentence(r))}</li>`).join('')}</ul>` : '<p class="note">These two are close on most measures.</p>'}${alike.length ? `<p class="stalike"><b>Alike on</b> ${esc(alike.slice(0, 4).join(', '))}</p>` : ''}${cityNote}${areaNote}</section>
+      ${both ? '' : `<section class="stbox stcatchbox"><div class="stbh"><h2>Size and people</h2></div>${sizeHTML()}</section>`}
       <section class="stbox stlikebox"><h2>Places like these</h2><div class="stlikes">${likeHTML(0)}${likeHTML(1)}</div></section>
     </div>`;
   }
-  function concHTML() {
-    const cs = S.its.map(it => app.city.concentration(it));
-    if (!cs.every(Number.isFinite)) return '';
-    S.conc = cs;
-    const lab = it => (it.type === 'city' ? `the land within 50 km of ${it.name}` : `${it.name}'s land`);
-    return `<div class="stconc"><p class="stgrp">Where the people are</p><p class="stcq">How many of the people live on the most crowded tenth of the land</p>${S.its
-      .map((it, i) => `<div class="stsz"><span>${esc(it.name)}</span><s style="width:${Math.max(1.5, cs[i])}%;background:${col(i)}"></s><b>${Math.round(cs[i])}%</b></div>`)
-      .join('')}<p class="note">If people were spread evenly, it would be 10%. On ${esc(lab(S.its[cs[0] >= cs[1] ? 0 : 1]))}, ${Math.round(Math.max(...cs))}% of people live on a tenth of it. Estimated from district counts, big towns and built-up land.</p></div>`;
-  }
   function sizeHTML() {
-    const rows = scorecard().filter(r => ['area', 'pop', 'reach'].includes(r.key));
+    const rows = scorecard().filter(r => ['area', 'pop'].includes(r.key));
     return (
       rows
         .map(r => {
@@ -590,7 +510,7 @@ export function createStudio(app) {
               })
               .join('')}</div>`,
         )
-        .join('')}</div><p class="note">The line on each row is India as a whole. Tap a census row to see it on the maps. Connections, reach and ground come from Natural Earth and the map's height grid; people and homes from the 2011 census${S.its.every(it => it.type === 'state') ? '; economy from the RBI Handbook of Statistics 2025-26 (2024-25 figures)' : ''}.</p></section>`;
+        .join('')}</div><p class="note">The line on each row is India as a whole. Tap a row with a small map to see it on the maps. Connections and ground come from Natural Earth and the map's height grid; homes and reading from the National Family Health Survey, 2019–21${S.its.every(it => it.type === 'state') ? '; economy from the RBI Handbook of Statistics 2025-26 (2024-25 figures)' : ''}.</p></section>`;
   }
 
   // ---------- Districts tab
@@ -599,21 +519,20 @@ export function createStudio(app) {
       f = S.C.DM[m][2],
       sets = S.its.map((it, i) => districtsOf(it, S.box[i]).map(id => [id, S.vals.get(id)]).filter(q => Number.isFinite(q[1]))),
       allv = sets.flat().map(q => q[1]),
-      india = m === 'dens' || m === 'pop' ? null : (() => {
-        const all = app.vfacts.helpers().CEN?.all;
+      india = (() => {
+        const all = app.vfacts.helpers().PPL?.all;
         return all ? S.C.DM[m][1](all) : null;
       })(),
       ext = d3.extent([...allv, ...(india != null ? [india] : [])]),
-      log = (m === 'pop' || m === 'dens') && ext[0] > 0,
       ml = w < 500 ? 84 : 120,
       mr = 18,
       rowH = 70,
       h = 34 + rowH * 2,
-      x = (log ? d3.scaleLog(ext, [ml, w - mr]) : d3.scaleLinear(ext, [ml, w - mr])).nice(),
+      x = d3.scaleLinear(ext, [ml, w - mr]).nice(),
       font = 'Inter, system-ui, sans-serif',
       svg = d3.create('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('role', 'img').attr('class', 'ststrip');
     svg.attr('aria-label', `${S.C.DM[m][0]} for each district. ${S.its.map((it, i) => `${it.name}: ${sets[i].length} districts, from ${sets[i].length ? f(d3.min(sets[i], q => q[1])) : '–'} to ${sets[i].length ? f(d3.max(sets[i], q => q[1])) : '–'}`).join('. ')}.`);
-    const gx = svg.append('g').attr('transform', `translate(0,${h - 26})`).call(d3.axisBottom(x).ticks(6, log ? '~s' : undefined).tickFormat(log ? d3.format('~s') : v => f(v)));
+    const gx = svg.append('g').attr('transform', `translate(0,${h - 26})`).call(d3.axisBottom(x).ticks(6).tickFormat(v => f(v)));
     gx.select('.domain').attr('stroke', '#cacad0');
     gx.selectAll('line').attr('stroke', '#cacad0');
     gx.selectAll('text').attr('fill', MUTE).attr('font-family', font).attr('font-size', 11);
@@ -675,7 +594,7 @@ export function createStudio(app) {
       .map(([k, n]) => `<button data-m="${k}" aria-pressed="${(noNone ? dm() : S.m) === k}">${esc(n)}</button>`)
       .join('')}</div>`;
   function districtsHTML() {
-    return `<div class="stctl">${measHTML(true)}</div><section class="stbox"><div class="stbh"><h2>${esc(S.C.DM[dm()][0])}, every district</h2><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(S.its[0].name)}</span><span><i style="background:${B_COL}"></i>${esc(S.its[1].name)}</span><span><i class="ind"></i>Middle district</span></p></div><div id="stStrip" class="ststripw"></div><p class="note">Each dot is a district (2011 boundaries). Hover or tap a dot for its name.</p></section><section class="stbox"><h2>Ranked</h2><div class="stdcols">${distList(0)}${distList(1)}</div></section>`;
+    return `<div class="stctl">${measHTML(true)}</div><section class="stbox"><div class="stbh"><h2>${esc(S.C.DM[dm()][0])}, every district</h2><p class="stkey"><span><i style="background:${A_COL}"></i>${esc(S.its[0].name)}</span><span><i style="background:${B_COL}"></i>${esc(S.its[1].name)}</span><span><i class="ind"></i>Middle district</span></p></div><div id="stStrip" class="ststripw"></div><p class="note">Each dot is a district. Hover or tap a dot for its name.</p></section><section class="stbox"><h2>Ranked</h2><div class="stdcols">${distList(0)}${distList(1)}</div></section>`;
   }
 
   // ---------- Matrix tab: one column per measure, one panel per place, each column on one scale
@@ -713,10 +632,9 @@ export function createStudio(app) {
     const H = app.vfacts.helpers(),
       out = new Map();
     X.districts.forEach((d, i) => {
-      const r = d && H.CEN?.d.get(i + 1);
+      const r = d && H.PPL?.d.get(i + 1);
       if (!r) return;
-      const a = S.C.dLand.get(i + 1),
-        v = k === 'dens' ? (a ? r.pop / a.area : NaN) : S.C.DM[k][1](r);
+      const v = S.C.DM[k][1](r);
       if (Number.isFinite(v)) out.set(i + 1, v);
     });
     dvCache.set(k, out);
@@ -827,13 +745,6 @@ export function createStudio(app) {
       if (S.prof?.every(Boolean)) {
         const sw = Math.max(300, Math.min(540, $('stSpider').clientWidth || 500));
         $('stSpider').append(spiderSVG(sw, Math.round(sw < 420 ? sw * 0.92 : sw * 0.8)));
-        if ($('stCatch')) {
-          const cw = Math.max(300, $('stCatch').clientWidth || 720),
-            c = catchSVG(cw, cw < 500 ? 240 : 300);
-          $('stCatch').append(c.node);
-          const v = c.at(100);
-          $('stCsum').innerHTML = `Within 100 km: <b class="sta">${esc(S.its[0].name)} ${ppl(v[0])}</b> · <b class="stb">${esc(S.its[1].name)} ${ppl(v[1])}</b>`;
-        }
         bindOverview();
       }
     } else if (S.tab === 'score') {
@@ -1098,11 +1009,9 @@ export function createStudio(app) {
     g.fillStyle = '#f7f7f8';
     g.fillRect(0, 0, Wd, Hc);
     // a title that states the finding, a subtitle with the numbers, the names as the kicker
-    if (app.city.ready()) S.conc = S.its.map(it => app.city.concentration(it));
-    if (S.conc && !S.conc.every(Number.isFinite)) S.conc = null;
     const lead = headlines().top[0],
       title = lead ? sentence(lead) : `${S.its[0].name} and ${S.its[1].name}, side by side`,
-      sub = [verdict().split('. ')[0] + '.', S.conc ? `The most crowded tenth of the land holds ${Math.round(S.conc[0])}% of ${S.its[0].name}'s people and ${Math.round(S.conc[1])}% of ${S.its[1].name}'s.` : ''].filter(q => q.length > 1).join(' ');
+      sub = verdict().split('. ')[0] + '.';
     g.font = `600 20px ${sans}`;
     g.fillStyle = A_COL;
     g.fillText(S.its[0].name.toUpperCase(), 48, 58);
@@ -1184,7 +1093,7 @@ export function createStudio(app) {
     g.fillStyle = MUTE;
     g.font = `15px ${sans}`;
     g.fillText(`${S.m === 'none' ? '' : 'Map colours: ' + S.C.DM[S.m][0] + ' by district, one scale for both. '}Scores rank each place among places of its kind (0–100).`, 48, Hc - 52);
-    g.fillText('Sources: Census of India 2011; roads, railways, ports and built-up areas from Natural Earth; airports from OurAirports; heights from the map’s elevation grid.', 48, Hc - 28);
+    g.fillText('Sources: National Family Health Survey, 2019–21; official population projection, 2026; roads, railways, ports and built-up areas from Natural Earth; airports from OurAirports; heights from the map’s elevation grid.', 48, Hc - 28);
     g.font = `600 15px ${sans}`;
     g.fillStyle = INK;
     const stamp = `Classic India · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
@@ -1258,7 +1167,7 @@ export function createStudio(app) {
       }
       if (its.length < 2) return;
     }
-    await Promise.all([C.prep(), I.districts(), app.sr.load(1), app.vfacts.helpers().loadCensus()]);
+    await Promise.all([C.prep(), I.districts(), app.sr.load(1), app.vfacts.helpers().loadPeople()]);
     close(true);
     S = {
       C,

@@ -1,5 +1,5 @@
 // Relief 3D: India, or any one state, as a raised relief model rendered with WebGL (three.js) — the one non-vector view.
-// Styles: realistic, spectral (stretched to the area shown), strata (grey layers), data (2011 Census by district, painted on the land).
+// Styles: realistic, spectral (stretched to the area shown), strata (grey layers), data (homes and reading by district, painted on the land).
 // Extras: edges snapped to the vector outline, sea floor and neighbouring land, rivers / borders / places draped on the surface,
 // golden-hour light with soft valley shading, fly-through tours, rising water, two states side by side at one scale,
 // and saving as PNG, transparent PNG, a poster or a 10-second turntable video.
@@ -45,12 +45,13 @@ export function createRelief(app) {
     [8600, '#ffffff'],
   ];
   const DATA = {
-    lit: ['Can read and write (%)', r => (r.literate / r.pop) * 100],
-    sex: ['Women per 1,000 men', r => (r.female / r.male) * 1000],
-    elec: ['Homes with electric light (%)', r => r.elec],
-    toilet: ['Homes with a toilet (%)', r => r.toilet],
-    tap: ['Homes with tap water (%)', r => r.tap],
-    phone: ['Homes with a phone (%)', r => r.phone],
+    lit: ['Women who can read (%)', r => r.lit],
+    school: ['Women with ten years of school (%)', r => r.school],
+    sex: ['Women per 1,000 men', r => r.sex],
+    elec: ['Electricity at home (%)', r => r.elec],
+    toilet: ['Improved toilet at home (%)', r => r.toilet],
+    fuel: ['Clean cooking fuel (%)', r => r.fuel],
+    cover: ['Homes with health cover (%)', r => r.cover],
   };
   // Published summit heights (rounded); shown when they fall inside the area
   const PEAKS = [
@@ -674,7 +675,7 @@ export function createRelief(app) {
     let dataF = null,
       dataR = null;
     if (o.style === 'data') {
-      const C = await Hp().loadCensus();
+      const C = await Hp().loadPeople();
       await app.sr.load(1);
       const f = DATA[o.data][1],
         vals = [...C.d.values()]
@@ -1536,7 +1537,7 @@ export function createRelief(app) {
         <p class="poph">Show on the land</p><div class="row"><button class="pill" data-tg="rivers" aria-pressed="${o.rivers}">Rivers</button><button class="pill" data-tg="borders" aria-pressed="${o.borders}">Borders</button><button class="pill" data-tg="places" aria-pressed="${o.places}">Places and peaks</button></div>
         <div class="row"><button class="pill" data-tg="golden" aria-pressed="${o.golden}">Golden hour</button><button class="pill" data-tg="safe" aria-pressed="${o.safe}">Colour-blind safe</button><button class="pill" data-tg="sea" aria-pressed="${o.sea}" id="rlSeaBtn">Sea floor and neighbours</button></div>
         <label class="tlbl" for="rlLevel">Raise the sea: <b id="rlLevelV">${o.level ? '+' + fmt(o.level) + ' m' : 'off'}</b></label><input type="range" id="rlLevel" min="0" max="1000" step="10" value="${o.level}"><p class="note" id="rlLevelN">${waterStats()}</p>
-        <div id="rlDataBox"${o.style === 'data' ? '' : ' hidden'}><label class="tlbl" for="rlData">Painted on the land (2011, by district)</label><select id="rlData">${Object.entries(
+        <div id="rlDataBox"${o.style === 'data' ? '' : ' hidden'}><label class="tlbl" for="rlData">Painted on the land, by district</label><select id="rlData">${Object.entries(
           DATA,
         )
           .map(([k, [t]]) => `<option value="${k}"${k === o.data ? ' selected' : ''}>${esc(t)}</option>`)
@@ -1594,7 +1595,7 @@ export function createRelief(app) {
       title = DATA[o.data][0];
       a = Math.round(dataR[0]);
       b = Math.round(dataR[1]);
-      note = 'Census 2011, by district · ';
+      note = 'By district, 2019–21 · ';
     } else {
       stops =
         o.style === 'real'
@@ -1930,7 +1931,7 @@ export function createRelief(app) {
       g.font = '32px Inter, Helvetica, Arial, sans-serif';
       g.fillText(
         'Heights: ~9 km grid (pvlib / Mapzen terrain). Outline: Survey of India via DataMeet. ' +
-          (o.style === 'data' ? 'People: Census of India 2011. ' : '') +
+          (o.style === 'data' ? 'Homes and reading: National Family Health Survey, 2019–21. ' : '') +
           'Made with Classic India.',
         W / 2,
         H - 90,

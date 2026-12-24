@@ -107,7 +107,7 @@ export function createRegions(app) {
     const h = H(),
       ss = h.stateStats(),
       area = d3.sum(ids, id => ss.get(id).area),
-      pop = h.CEN ? d3.sum(ids, id => h.CEN.s.get(id)?.pop || 0) : 0;
+      pop = h.PPL ? d3.sum(ids, id => h.PPL.s.get(id)?.pop || 0) : 0;
     const ctry = new Map();
     for (const id of ids) for (const [c, v] of h.F2?.stateCountries?.[nm(id)] || []) ctry.set(c, (ctry.get(c) || 0) + v);
     const best = h.PLACES.reduce((m, q) => (Math.abs(Math.log(q[1] / area)) < Math.abs(Math.log(m[1] / area)) ? q : m));
@@ -170,13 +170,13 @@ export function createRegions(app) {
     rp.hidden = false;
     app.layoutChanged?.();
     info.innerHTML = `<p class="where">${esc(g.sub)}</p><h3>${esc(g.n)}</h3><div class="chips">${ids.map(id => `<span>${esc(nm(id))}</span>`).join('')}</div>
-      <div class="kpis"><div><b>${fmt(Math.round(st.area / 1000) * 1000)}</b><span>km² of land</span></div><div><b>${st.pop ? people(st.pop) : '—'}</b><span>people (2011)</span></div><div><b>${ids.length}</b><span>states and UTs</span></div></div>
+      <div class="kpis"><div><b>${fmt(Math.round(st.area / 1000) * 1000)}</b><span>km² of land</span></div><div><b>${st.pop ? people(st.pop) : '—'}</b><span>people (2026)</span></div><div><b>${ids.length}</b><span>states and UTs</span></div></div>
       <dl><dt>Size</dt><dd>${((st.area / h.TOTAL) * 100).toFixed(1)}% of India <small>(about ${st.area > st.best[1] * 1.08 ? (st.area / st.best[1]).toFixed(1) + '×' : st.area < st.best[1] * 0.92 ? Math.round((st.area / st.best[1]) * 100) + '% of' : 'the size of'} ${esc(st.best[0])})</small></dd>
         <dt>Outer border</dt><dd>${r5(st.total)} km</dd>${st.abroad > 5 ? `<dt>With other countries</dt><dd>${r5(st.abroad)} km <small>(${pc(st.abroad)}%)</small></dd>` : ''}${st.coast > 5 ? `<dt>Coast</dt><dd>${r5(st.coast)} km <small>(${pc(st.coast)}%)</small></dd>` : ''}<dt>With the rest of India</dt><dd>${r5(st.rest)} km <small>(${pc(st.rest)}%)</small></dd>
         ${st.ctry.length ? `<dt>Countries</dt><dd>${st.ctry.map(([c]) => esc(c)).join(', ')}</dd>` : ''}</dl>
       ${ne && gap ? `<p class="note" style="margin-top:0">Only ${pc(st.rest)}% of the outer border touches the rest of India: the Northeast is joined to it through the Siliguri corridor, about ${Math.round(gap.d)} km wide at its narrowest on this map.</p>` : ''}
       <div class="row"><button class="pill dark" id="rgMerge">Bring together</button>${ne ? '<button class="pill" id="rgTour">Take the tour</button>' : ''}<button class="pill" id="rgLink">Share</button>${g.key !== 'mine' ? '<button class="pill" id="rgCmp">Compare</button>' : ''}</div>
-      <div id="rgTourBox"></div><p class="note">Areas and border lengths are measured on this map’s simplified lines; people from the 2011 Census.</p>`;
+      <div id="rgTourBox"></div><p class="note">Areas and border lengths are measured on this map’s simplified lines; people are the official projection for July 2026.</p>`;
     $('rgMerge').onclick = () => merge(ids, st);
     $('rgCmp') &&
       ($('rgCmp').onclick = () => {
@@ -270,7 +270,7 @@ export function createRegions(app) {
       steps = [
         [
           `${ids.length === 8 ? 'Eight' : 'Seven'} states, one corner`,
-          `Together about ${fmt(Math.round(st.area / 1000) * 1000)} km², about ${((st.area / h.TOTAL) * 100).toFixed(0)}% of India, home to ${st.pop ? people(st.pop) : 'millions of'} people in 2011.`,
+          `Together about ${fmt(Math.round(st.area / 1000) * 1000)} km², about ${((st.area / h.TOTAL) * 100).toFixed(0)}% of India, home to ${st.pop ? people(st.pop) : 'millions of'} people.`,
           () => {
             I.setMarks(null);
             fit(ids);
@@ -405,25 +405,26 @@ export function createRegions(app) {
     I.zoomFeat(I.feat[0].get(id));
   }
   const MOSAIC = [
-    ['lit', 'Can read and write', 'blue'],
-    ['sex', 'Women per 1,000 men', ''],
-    ['toilet', 'Toilet at home', 'blue'],
-    ['elec', 'Electric light', 'green'],
-    ['density', 'People per km²', 'terra'],
+    ['lit', 'Women who can read'],
+    ['school', 'Women with ten years of school'],
+    ['sex', 'Women per 1,000 men'],
+    ['toilet', 'Improved toilet at home'],
+    ['elec', 'Electricity at home'],
+    ['fuel', 'Clean cooking fuel'],
   ];
   // the spotlight box: this state's share of India, what its income is made of, and tools that work on it alone
   function spotHTML(id) {
     const nm = app.D.names[id - 1],
       h = H(),
-      cen = h.CEN?.s.get(id),
-      all = h.CEN?.all,
+      cen = h.PPL?.s.get(id),
+      all = h.PPL?.all,
       ec = app.econ?.ready() ? app.econ.stat(nm) : null,
       land = I.facts(0, id)?.area,
       sdpAll = ec ? [...app.econ.values('esdp').values()].reduce((a, b) => a + b, 0) : 0,
       pc = v => (v < 10 ? v.toFixed(1) : Math.round(v)) + '%',
       shares = [
         land && h.TOTAL ? ['land', (land / h.TOTAL) * 100] : null,
-        cen && all ? ['people (2011)', (cen.pop / all.pop) * 100] : null,
+        cen && all ? ['people (2026)', (cen.pop / all.pop) * 100] : null,
         ec && sdpAll ? [`income (${app.econ.fy(ec.y)})`, (ec.sdp / sdpAll) * 100] : null,
       ].filter(Boolean),
       mx = Math.max(...shares.map(q => q[1]), 1),
@@ -432,7 +433,7 @@ export function createRegions(app) {
       ${shares.length ? `<p class="spq">Its share of India</p><div class="bars spsh">${shares.map(([k, v]) => `<div><span>${esc(k)}</span><s style="width:${Math.max(2, (v / mx) * 100)}%"></s><b>${pc(v)}</b></div>`).join('')}</div>` : ''}
       ${mix ? `<p class="spq">What its income is made of</p><div class="spmix" role="img" aria-label="${mix.map(([k, v]) => `${k} ${Math.round(v)}%`).join(', ')}">${mix.map(([k, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join('')}</div><p class="spmixl">${mix.map(([k, v, c]) => `<span><i style="background:${c}"></i>${k} ${Math.round(v)}%</span>`).join('')}</p>` : ''}
       <p class="spq">More about ${esc(nm)}</p><div class="row sptools"><button class="pill" id="spRelief">See in 3D</button><button class="pill" id="spNb">Compare with neighbours</button><button class="pill" id="spPoster">Make a poster</button></div>
-      <label class="tlbl" for="spMos">Colour its districts by (2011)</label><select id="spMos"><option value="">Choose a measure…</option>${MOSAIC.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><div id="spBars"></div></div>`;
+      <label class="tlbl" for="spMos">Colour its districts by</label><select id="spMos"><option value="">Choose a measure…</option>${MOSAIC.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><div id="spBars"></div></div>`;
   }
   function bindSpot(id) {
     $('spRaised') && ($('spRaised').onclick = () => app.alt.show('raised', true, id));
@@ -460,17 +461,16 @@ export function createRegions(app) {
           return;
         }
         const m = MOSAIC.find(x => x[0] === k),
-          dens = k === 'density',
           h = H();
         const r = await h.choro(k, {
           state: id,
-          title: `${m[1]}, 2011`,
-          fmt: dens ? v => fmt(Math.round(v / 10) * 10) : k === 'sex' ? v => String(Math.round(v)) : undefined,
+          title: `${m[1]}, 2019–21`,
+          fmt: k === 'sex' ? v => String(Math.round(v)) : undefined,
         });
         if (!r) return;
         const top = [...r.vals].sort((a, b) => b[1] - a[1]),
           mx = top[0]?.[1] || 1,
-          f = dens ? v => fmt(Math.round(v)) : k === 'sex' ? v => String(Math.round(v)) : v => v.toFixed(0) + '%';
+          f = k === 'sex' ? v => String(Math.round(v)) : v => v.toFixed(0) + '%';
         $('spBars').innerHTML =
           `<div class="bars">${top.map(([d, v]) => `<div><span>${esc(app.X.districts[d - 1][0])}</span><s style="width:${Math.max(3, (v / mx) * 100)}%;background:${r.col(v)}"></s><b>${f(v)}</b></div>`).join('')}</div>`;
       });
@@ -484,7 +484,7 @@ export function createRegions(app) {
       s = h.stateStats().get(id),
       name = nm(id),
       cap = h.CAP[name],
-      cen = h.CEN?.s.get(id),
+      cen = h.PPL?.s.get(id),
       sc = W / 842;
     const mx = 30 * sc,
       mapW = W * 0.62,
@@ -517,8 +517,8 @@ export function createRegions(app) {
       ['Highest ground', Number.isFinite(s.max) ? `${fmt(Math.round(s.max / 10) * 10)} m (9 km avg.)` : 'not measured'],
       ...(cen
         ? [
-            ['People (2011)', people(cen.pop)],
-            ['Can read and write', `${Math.round(h.RATE.lit(cen))}% (all ages)`],
+            ['People (2026)', people(cen.pop)],
+            ['Women who can read', `${Math.round(cen.lit)}%`],
             ['Women per 1,000 men', String(Math.round(h.RATE.sex(cen)))],
           ]
         : []),
@@ -583,7 +583,7 @@ export function createRegions(app) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H2}" viewBox="0 0 ${W} ${H2}"><rect width="${W}" height="${H2}" fill="#ffffff"/><svg x="${mx}" y="${top}" width="${mw}" height="${mapH}" viewBox="0 0 ${mw} ${mapH}" overflow="hidden">${inner}</svg><rect x="${mx}" y="${top}" width="${mw}" height="${mapH}" fill="none" stroke="#18181b" stroke-width="${0.8 * sc}"/>
       <text x="${30 * sc}" y="${H2 * 0.065}" font-family="EB Garamond,Georgia,serif" font-weight="600" font-size="${40 * sc}" fill="#18181b">${esc(title || name)}</text><text x="${30 * sc}" y="${H2 * 0.065 + 20 * sc}" font-family="EB Garamond,Georgia,serif" font-style="italic" font-size="${14 * sc}" fill="#63636b">${esc(sub || (h.UTS.includes(name) ? 'Union Territory of India' : 'A state of India'))}</text>
       ${body}
-      <text x="${W / 2}" y="${H2 - 18 * sc}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${7 * sc}" fill="#85858d">Borders: Survey of India outline via DataMeet. Heights: ~9 km grid. People: Census of India 2011. Lengths measured on simplified lines. Made with Classic India.</text></svg>`;
+      <text x="${W / 2}" y="${H2 - 18 * sc}" text-anchor="middle" font-family="Inter,Helvetica,Arial,sans-serif" font-size="${7 * sc}" fill="#85858d">Borders: Survey of India outline via DataMeet. Heights: ~9 km grid. People: official projection, 2026. Reading: Family Health Survey, 2019–21. Lengths measured on simplified lines. Made with Classic India.</text></svg>`;
   }
 
   // ---- the Regions pop-up

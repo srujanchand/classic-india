@@ -592,7 +592,7 @@ export function createInspector(app) {
       g.stroke();
       g.restore();
     };
-    // a coloured map by district or state (census numbers), with thin white lines between the areas
+    // a coloured map by district or state (homes, reading, income), with thin white lines between the areas
     if (marks?.choro) {
       if (marks.choro.vals.length > (marks.choro.lay === 1 ? 500 : 24)) stripes();
       for (const [id, c] of marks.choro.vals) {
@@ -1159,7 +1159,10 @@ export function createInspector(app) {
       fade = lim => (o.print ? (kmPx < lim ? 1 : 0) : Math.max(0, Math.min(1, (lim - kmPx) / (lim * 0.25))));
     for (const [n, lo, la, , kind] of cfg.labels)
       if (kind === 2 && !quiet && !(n === 'Andaman & Nicobar Islands' || n === 'Lakshadweep')) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#2b6088', null, '.18em');
-    if (shade && !marks?.choro) shadeLabels(g, T, W, H, taken, sc, f, SANS);
+    if (shade && !marks?.choro) {
+      shadeLabels(g, T, W, H, taken, sc, f, SANS);
+      mapNotes(g, T, W, H, taken, sc, f, SANS);
+    }
     // towns in three tiers (placed before state names, so a big city's name wins over its state's): the biggest cities first, then million-plus cities and capitals, then the rest
     if (kmPx < 3.6 && !shade)
       for (const tw of [...X.towns].sort((a, b) => b[3] - a[3])) {
@@ -1201,7 +1204,13 @@ export function createInspector(app) {
         );
       });
     for (const [n, lo, la, , kind] of cfg.labels) if (kind === 1 && !quiet) put(n, lo, la, f(500, 14, undefined, 'italic '), '#8a8378', undefined, '.06em');
-    if (world && !o.print) for (const [n, lo, la] of NEARBY) put(n, lo, la, `${nb ? 650 : 500} ${kmPx > 6 ? 10.5 : 12.5}px Inter, system-ui, sans-serif`, nb ? INK : '#7d7d86', nb ? 'rgba(255,255,255,.75)' : null, '.03em');
+    // a neighbour's name rests where it would lie across Indian states (small screens, whole-country view)
+    const overIndia = (n, lo, la) => {
+      if (!sr.ready(0)) return false;
+      const half = (n.length * (kmPx > 6 ? 6.2 : 7.4)) / 2 / T.k / (wx(lo + 1) - wx(lo));
+      return [-1, -0.6, 0.6, 1].filter(f => sr.idAt(0, lo + half * f, la) > 0).length > 1;
+    };
+    if (world && !o.print) for (const [n, lo, la] of NEARBY) if (!overIndia(n, lo, la)) put(n, lo, la, `${nb ? 650 : 500} ${kmPx > 6 ? 10.5 : 12.5}px Inter, system-ui, sans-serif`, nb ? INK : '#7d7d86', nb ? 'rgba(255,255,255,.75)' : null, '.03em');
     if (L.rivers && !quiet && !o.fast) riverNames(g, T, W, H, taken, sc);
     if (dt && ((kmPx < 3 && L.districts) || (!L.districts && kmPx < 0.9 && !shade)))
       for (const d of X.districts)
@@ -1229,7 +1238,87 @@ export function createInspector(app) {
     }
     return b;
   };
+  // one or two short notes beside the country, each with a thin arrow to the place it is about (whole-country view, wide screens)
+  const NOTE_AT = { nw: [[65.2, 28.6], [64.6, 31.5]], sw: [[66.4, 15.6], [66, 17.6], [66.4, 12.6]], se: [[87.6, 15.2], [88, 12.6], [87.4, 17.2]], ne: [[86.6, 32.6], [89.5, 32.2], [90.5, 34.4]] };
+  function mapNotes(g, T, W, H, taken, sc, f, SANS) {
+    const kmPx = 111 / T.k;
+    if (!shade.notes?.length || shade.only || W < 760 || kmPx > 6 || T.k * (wz(6.5) - wz(37.2)) > H * 1.15) return;
+    const size = 12.5,
+      lh = size * sc * 1.32,
+      over = covers(W);
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    for (const { p, t, id } of shade.notes) {
+      // point at the place's own label where it has one, else at the place
+      const lb = shade.box?.get(id),
+        px = lb ? (lb[0] + lb[2]) / 2 : T.x + T.k * wx(p[0]),
+        py = lb ? (lb[1] + lb[3]) / 2 : T.y + T.k * wz(p[1]),
+        ns = p[1] > 24 ? 'n' : 's',
+        ew = p[0] < 80 ? 'w' : 'e';
+      g.font = `italic ${f(450, size, SANS)}`;
+      // wrap at about 21 characters
+      const lines = [];
+      for (const w of t.split(' ')) (lines.length && (lines.at(-1) + ' ' + w).length <= 23 ? (lines[lines.length - 1] += ' ' + w) : lines.push(w));
+      const tw = Math.max(...lines.map(s => g.measureText(s).width)),
+        th = lines.length * lh;
+      let best = null;
+      for (const at of [...NOTE_AT[ns + ew], ...NOTE_AT[(ns === 'n' ? 's' : 'n') + ew], ...NOTE_AT[ns + (ew === 'w' ? 'e' : 'w')]]) {
+        const x = T.x + T.k * wx(at[0]) - tw / 2,
+          y = T.y + T.k * wz(at[1]) - th / 2,
+          b = [x - 6, y - 4, x + tw + 6, y + th + 4];
+        if (b[0] < 8 || b[1] < 8 || b[2] > W - 8 || b[3] > H - 8 || [...taken, ...over].some(q => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1])) continue;
+        for (const bend of [0.16, -0.16, 0.05]) {
+          const cx0 = (b[0] + b[2]) / 2,
+            aside = px > b[2] || px < b[0],
+            sx = px > b[2] ? b[2] : px < b[0] ? b[0] : cx0,
+            sy = aside ? y + th / 2 : py > b[3] ? b[3] : b[1],
+            qx = (sx + px) / 2 - (py - sy) * bend,
+            qy = (sy + py) / 2 + (px - sx) * bend,
+            pts = Array.from({ length: 41 }, (_, i) => {
+              const u = i / 40;
+              return [(1 - u) ** 2 * sx + 2 * u * (1 - u) * qx + u * u * px, (1 - u) ** 2 * sy + 2 * u * (1 - u) * qy + u * u * py];
+            }),
+            into = lb ? pts.findIndex(q => q[0] > lb[0] - 3 && q[0] < lb[2] + 3 && q[1] > lb[1] - 2 && q[1] < lb[3] + 2) : 39,
+            way = pts.slice(0, Math.max(2, into)),
+            hits = taken.filter(q => q !== lb && way.some(z => z[0] > q[0] - 1 && z[0] < q[2] + 1 && z[1] > q[1] - 1 && z[1] < q[3] + 1)).length,
+            score = hits * 400 + Math.hypot(px - sx, py - sy);
+          if (way.length > 4 && (!best || score < best.score)) best = { score, way, b, x, y };
+        }
+      }
+      if (!best) continue;
+      const { way, b, x, y } = best,
+        [ex, ey] = way.at(-1),
+        [ax, ay] = way[Math.max(0, way.length - 4)],
+        ang = Math.atan2(ey - ay, ex - ax);
+      taken.push(b);
+      g.lineCap = g.lineJoin = 'round';
+      for (const [c, w] of [['rgba(255,255,255,.92)', 3.8], ['#18181b', 1.2]]) {
+        g.strokeStyle = c;
+        g.lineWidth = w * sc;
+        g.beginPath();
+        way.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]));
+        g.moveTo(ex - Math.cos(ang - 0.45) * 7 * sc, ey - Math.sin(ang - 0.45) * 7 * sc);
+        g.lineTo(ex, ey);
+        g.lineTo(ex - Math.cos(ang + 0.45) * 7 * sc, ey - Math.sin(ang + 0.45) * 7 * sc);
+        g.stroke();
+      }
+      g.lineCap = 'butt';
+      g.fillStyle = INK;
+      lines.forEach((s, i) => g.fillText(s, x, y + lh * (i + 0.5)));
+    }
+    g.textAlign = 'center';
+  }
+  // cards and panels lying over the map, in map pixels (none when a picture is being saved at another size)
+  const covers = W => {
+    if (W !== cv.clientWidth) return [];
+    const r = cv.getBoundingClientRect();
+    return [$('lp'), $('rp'), $('shadeCard'), root.querySelector('.mapctl')]
+      .filter(e => e?.offsetWidth)
+      .map(e => e.getBoundingClientRect())
+      .map(q => [q.left - r.left - 6, q.top - r.top - 6, q.right - r.left + 6, q.bottom - r.top + 6]);
+  };
   function shadeLabels(g, T, W, H, taken, sc, f, SANS) {
+    shade.box = new Map(); // where each label went, so a note can point at it
     const lay = shade.lay ?? 1,
       kmPx = 111 / T.k,
       X0 = lo => T.x + T.k * wx(lo),
@@ -1305,6 +1394,7 @@ export function createInspector(app) {
             b = room(L2, x, y, size);
           if (!free(b)) continue;
           taken.push(b);
+          shade.box.set(id, b);
           const px = X0(p[0]),
             py = Y0(p[1]),
             ex = Math.max(b[0], Math.min(b[2], px)),
@@ -1333,6 +1423,7 @@ export function createInspector(app) {
           if (b[2] - b[0] > bw && !top.includes(id) && has) continue;
           if (!free(b)) continue;
           taken.push(b);
+          shade.box.set(id, b);
           block(L2, x, y, size, ink, fill);
           break;
         }
@@ -1384,6 +1475,7 @@ export function createInspector(app) {
         const b = [x + dx * sc - w / 2, y + dy * sc - h / 2, x + dx * sc + w / 2, y + dy * sc + h / 2];
         if (!free(b)) continue;
         taken.push(b);
+        shade.box.set(id, b);
         g.beginPath();
         g.moveTo(x, y);
         g.lineTo(Math.max(b[0], Math.min(b[2], x)), Math.max(b[1], Math.min(b[3], y)));
@@ -1470,20 +1562,15 @@ export function createInspector(app) {
 
   // ---- screen drawing
   function zoomTo(lo, la, k, time = 0) {
-    const W = cv.width / dpr,
-      H = cv.height / dpr,
-      T = d3.zoomIdentity.translate(W / 2 - k * wx(lo), H / 2 - k * wz(la)).scale(k);
+    const [mx, my] = freeMid(),
+      T = d3.zoomIdentity.translate(mx - k * wx(lo), my - k * wz(la)).scale(k);
     (time ? d3.select(cv).transition().duration(time) : d3.select(cv)).call(zoom.transform, T);
   }
   // fit a box into the part of the map that is not covered: below the top bar, and beside (or above) the card when it is open
   let lastFit = null;
-  function fitBounds(lo0, la0, lo1, la1, pad = 0.18, time = 700, align = 'middle') {
+  function freeArea() {
     const W = cv.width / dpr,
       H = cv.height / dpr,
-      x0 = wx(lo0),
-      x1 = wx(lo1),
-      z0 = wz(la1),
-      z1 = wz(la0),
       s = cv.getBoundingClientRect();
     const bar = root.querySelector('.ibar'),
       top0 = bar ? bar.getBoundingClientRect().bottom - s.top + 6 : 0;
@@ -1507,15 +1594,25 @@ export function createInspector(app) {
       // beside the full card; above a folded key only where the space is too narrow to stand next to it
       if (r.width < W * 0.6 && !fold) left = Math.max(left, r.right - s.left + 8);
       else if (r.bottom - s.top <= H * 0.6) top = Math.max(top, r.bottom - s.top);
-      else if (r.width >= W * 0.6 || W - left - right < 1000) bottom = Math.max(bottom, s.bottom - r.top + 4);
+      else if (r.width >= W * 0.6 || W - left - right < 1260) bottom = Math.max(bottom, s.bottom - r.top + 4);
     }
     // on a phone with a sheet open, the zoom buttons stand beside the map: keep places clear of them
     const mc = root.querySelector('.mapctl');
     if (sheet && mc?.offsetWidth) right = Math.max(right, s.right - mc.getBoundingClientRect().left);
     const tabs = $('tabBar');
     if (tabs?.offsetHeight) bottom = Math.max(bottom, s.bottom - tabs.getBoundingClientRect().top);
-    const w = W - left - right,
-      h = H - top - bottom,
+    return { left, top, w: W - left - right, h: H - top - bottom };
+  }
+  const freeMid = () => {
+    const f = freeArea();
+    return [f.left + f.w / 2, f.top + f.h / 2];
+  };
+  function fitBounds(lo0, la0, lo1, la1, pad = 0.18, time = 700, align = 'middle') {
+    const x0 = wx(lo0),
+      x1 = wx(lo1),
+      z0 = wz(la1),
+      z1 = wz(la0),
+      { left, top, w, h } = freeArea(),
       k = Math.min(w / ((x1 - x0) * (1 + pad * 2) || 1), h / ((z1 - z0) * (1 + pad * 2) || 1), 4000);
     const T = d3.zoomIdentity
       .translate(
@@ -1904,7 +2001,7 @@ export function createInspector(app) {
     else home();
   });
   cv.tabIndex = 0;
-  const zb = f => d3.select(cv).transition().duration(250).call(zoom.scaleBy, f);
+  const zb = f => d3.select(cv).transition().duration(250).call(zoom.scaleBy, f, freeMid());
   $('zIn')?.addEventListener('click', () => zb(1.6));
   $('zOut')?.addEventListener('click', () => zb(1 / 1.6));
   $('zHome')?.addEventListener('click', () => home());
@@ -1955,12 +2052,8 @@ export function createInspector(app) {
     if (m) {
       e.preventDefault();
       step(...m);
-    } else if (k === '+' || k === '=') d3.select(cv).transition().duration(250).call(zoom.scaleBy, 1.5);
-    else if (k === '-')
-      d3.select(cv)
-        .transition()
-        .duration(250)
-        .call(zoom.scaleBy, 1 / 1.5);
+    } else if (k === '+' || k === '=') zb(1.5);
+    else if (k === '-') zb(1 / 1.5);
     else if (k === 'Enter' && sel) zoomFeat(feat[sel.lay].get(sel.id));
     else if (k === '0') home();
     else return;

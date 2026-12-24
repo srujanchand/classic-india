@@ -39,7 +39,7 @@ export function createUTs(app) {
     const uts = H.UTS.map(n => {
       const id = D.names.indexOf(n) + 1,
         f = byName.get(n),
-        cen = H.CEN?.s.get(id),
+        cen = H.PPL?.s.get(id),
         ec = app.econ?.ready() ? app.econ.stat(n) : null,
         cap = H.CAP?.[n];
       if (!f) return null;
@@ -52,7 +52,7 @@ export function createUTs(app) {
         area,
         rows: [
           ['Land', `${fmt(Math.round(area / (area < 2000 ? 10 : 100)) * (area < 2000 ? 10 : 100))} km²`],
-          cen ? ['People, 2011', people(cen.pop)] : null,
+          cen ? ['People, 2026', people(cen.pop)] : null,
           cap ? ['Capital', cap[0]] : null,
           ec ? ['Income per person', app.econ.rs(ec.pc)] : null,
           piecesText(f) ? ['Made of', piecesText(f)] : null,
@@ -223,7 +223,7 @@ export function createUTs(app) {
           : 'Near the mainland';
   const ISG = ['Andaman Islands', 'Nicobar Islands', 'Lakshadweep', 'Near the mainland'];
   async function open(which = 'ut') {
-    await Promise.all([app.vfacts.preload?.(), app.sr.load(0), app.vfacts.helpers().loadCensus?.(), app.econ?.load()]);
+    await Promise.all([app.vfacts.preload?.(), app.sr.load(0), app.vfacts.helpers().loadPeople?.(), app.econ?.load()]);
     items = build();
     close(true);
     const U = items.uts,
@@ -246,7 +246,7 @@ export function createUTs(app) {
           <div class="utgrid">${U.map(it => card(it, big.area, big.name)).join('')}</div></section>
         <section class="utsec" id="utSecIsl"><div class="utsech"><h2>Islands</h2><p>The ${isl.length} largest named islands on this map. ${esc(ib.name)} is the biggest at ${fmt(Math.round(ib.area))} km². Bars compare each with ${esc(ib.name)}.</p></div>
           ${groups.map(([g, list]) => `<h3 class="utgh">${esc(g)} <small>${list.length}</small></h3><div class="utgrid">${list.map(it => card(it, ib.area, ib.name)).join('')}</div>`).join('')}</section>
-        <footer class="mxfoot"><p>Outlines: Survey of India boundaries via DataMeet, simplified, so islands joined by narrow creeks show as one shape; areas measured on this map. People: Census of India 2011. Income: RBI Handbook of Statistics 2025-26 (2024-25). Tap a card to see it on the map.</p></footer>
+        <footer class="mxfoot"><p>Outlines: Survey of India boundaries via DataMeet, simplified, so islands joined by narrow creeks show as one shape; areas measured on this map. People: official projection for July 2026. Income: RBI Handbook of Statistics 2025-26 (2024-25). Tap a card to see it on the map.</p></footer>
       </div></div>`,
     );
     page = $('utPage');

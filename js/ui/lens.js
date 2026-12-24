@@ -278,34 +278,7 @@ export function createLens(app) {
       }
     return { a, by: [...by].sort((x, y) => y[1] - x[1]) };
   }
-  async function borderPeople(km = 50) {
-    if (cache.bpop) return cache.bpop;
-    const h = Hp();
-    await Promise.all([h.loadCensus(), app.sr.load(1)]);
-    const C = await h.loadCensus();
-    if (!C) return null;
-    const d = dLand(),
-      cnt = new Map();
-    for (let i = 0; i < W * H; i++)
-      if (india(i)) {
-        const id = app.sr.idAt(1, ...ll(i));
-        if (id) cnt.set(id, (cnt.get(id) || 0) + km2(i));
-      }
-    let near = 0;
-    const by = new Map();
-    for (let i = 0; i < W * H; i++)
-      if (india(i) && d[i] <= km) {
-        const id = app.sr.idAt(1, ...ll(i)),
-          r = C.d.get(id);
-        if (!r || !cnt.get(id)) continue;
-        const p = (r.pop / cnt.get(id)) * km2(i);
-        near += p;
-        by.set(D.ST[i], (by.get(D.ST[i]) || 0) + p);
-      }
-    return (cache.bpop = { near, all: C.all.pop, by: [...by].sort((a, b) => b[1] - a[1]) });
-  }
-
-  // ---- the ten places
+  // ---- the nine places
   const legendBands = (cols, labels) => cols.map((c, i) => [c, labels[i], 'area']);
   const PLACES = [
     {
@@ -596,25 +569,6 @@ export function createLens(app) {
         I.home();
         const a = areaWhere(i => d[i] <= 50).a;
         return `<p>${Math.round((a / Hp().TOTAL) * 100)}% of India’s land lies within 50 km of a land border with another country (sea coasts not counted).</p>`;
-      },
-    ],
-    [
-      'people',
-      'People near the land border',
-      async () => {
-        const b = await borderPeople(50);
-        if (!b) return '<p class="note">Census data did not load.</p>';
-        const d = dLand(),
-          r = rasterOf(i => (d[i] <= 50 ? '#f0483e' : null));
-        I.setMarks({ raster: { ...r, alpha: 0.7 }, legend: [['#f0483e', 'Within 50 km of a land border', 'area']] });
-        I.home();
-        return `<p>About ${(b.near / 1e7).toFixed(0)} crore people (${((b.near / b.all) * 100).toFixed(0)}% of India in 2011) lived within 50 km of a land border with another country.</p><div class="bars">${b.by
-          .slice(0, 10)
-          .map(
-            ([id, v]) =>
-              `<div><span>${esc(nm(id))}</span><s style="width:${(v / b.by[0][1]) * 100}%;background:#f0483e"></s><b>${(v / 1e6).toFixed(1)} m</b></div>`,
-          )
-          .join('')}</div><p class="note">Estimated: each district’s 2011 population spread evenly over its land on this map.</p>`;
       },
     ],
     [
