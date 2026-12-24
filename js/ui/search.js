@@ -33,13 +33,14 @@ export function createSearch(app) {
     ...(X.towns || []).map(t => ({ n: t[0], sub: 'Town', kind: 2, lo: t[1], la: t[2], pop: t[3] || 0 })),
   ].map(x => ({ ...x, key: norm(x.n) }));
   const regionItems = () => [...(app.regions?.groups || []).map(g => ({ n: g.n, sub: g.sub, kind: 4, key: norm(g.n + ' ' + g.sub + ' region zone'), rk: g.key })), { n: 'Make your own region', sub: 'Tap states to build one', kind: 4, key: 'make your own region custom build', rk: '' }];
-  const TYPE = ['State', 'District', 'Town', 'Fact', 'Region', 'Map', '3D', 'Read'];
+  const TYPE = ['State', 'District', 'Town', 'Fact', 'Region', 'Map', '3D', 'Read', 'Farm'];
   // data maps, paper models and the charts page can be found by name too
   let things = null;
   const thingItems = () =>
     (things ??= [
       ...(app.mapplus?.menu || []).flatMap(([g, l]) => l.map(([k, n]) => ({ n, sub: `${g} map`, kind: 5, run: () => app.mapplus.set(k), key: norm(`${n} ${g} map data`) }))),
       ...(app.model?.all() || []).map(([k, n]) => ({ n: `${n} in paper`, sub: '3D model', kind: 6, run: () => app.model.open(k), key: norm(`${n} in paper 3d model`) })),
+      { n: 'My farm', sub: 'Harvests, rain and prices, by district', kind: 8, run: () => app.farm.open(), key: 'my farm farmer farming agriculture paddy rice cotton maize crop yield msp support price raitu rythu kisan నా పొలం రైతు मेरा खेत किसान' },
       { n: 'India in 12 charts', sub: 'Five-minute read', kind: 7, run: () => app.charts.open(), key: 'india in 12 charts graphs statistics' },
       { n: 'India in 3D', sub: 'Move the sun', kind: 6, run: () => app.alt.show('relief', true, 0), key: 'india in 3d relief mountains' },
     ]);

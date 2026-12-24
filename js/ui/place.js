@@ -79,7 +79,7 @@ export function createPlace(app) {
       ${sec('Money', parts.money, 'money')}
       ${nb.length ? sec('Next to', `<div class="pgnb">${nb.map(([k, km]) => `<button data-to="${k}">${shapeSVG(k, 90, 78)}<span><b>${esc(D.names[k - 1])}</b><small>${fmt(km < 5 ? Math.max(1, Math.round(km)) : Math.round(km / 5) * 5)} km of border</small></span></button>`).join('')}</div>`) : ''}
       ${sec('Land, rain and borders', `<div class="pg2"><div>${parts.land}</div><div>${parts.borders}</div></div>`, 'land')}
-      <footer class="chend"><h2>Keep going</h2><div class="row"><button class="pill dark" data-do="map">See it on the map</button><button class="pill" data-do="cmp">Compare</button><button class="pill" data-do="3d">See in 3D</button>${model ? '<button class="pill" data-do="paper">See it in paper</button>' : ''}<button class="pill" data-do="focus">Show only this on the map</button></div>
+      <footer class="chend"><h2>Keep going</h2><div class="row"><button class="pill dark" data-do="map">See it on the map</button><button class="pill" data-do="cmp">Compare</button><button class="pill" data-do="3d">See in 3D</button>${model ? '<button class="pill" data-do="paper">See it in paper</button>' : ''}${app.farm.has(n) ? '<button class="pill" data-do="farm">My farm: crops and prices</button>' : ''}<button class="pill" data-do="focus">Show only this on the map</button></div>
       <p class="note">People: official projection for July 2026. Homes, reading, school and internet: National Family Health Survey, 2019–21; reading, school and internet are for women aged 15 to 49. Money: RBI Handbook of Statistics 2025-26. Land and borders are measured on this map.</p></footer>
     </div>`;
   }
@@ -129,6 +129,7 @@ export function createPlace(app) {
       close();
       if (d === 'map') return app.goState(id);
       if (d === 'cmp') return app.vfacts.compareWith(id);
+      if (d === 'farm') return app.farm.open(app.farm.at(D.names[id - 1]));
       if (d === '3d') return app.alt.show('relief', true, id);
       if (d === 'paper') return app.model.open(app.model.has(D.names[id - 1]));
       if (d === 'focus') return app.regions.spotlight(id);
