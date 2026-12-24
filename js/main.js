@@ -27,6 +27,9 @@ import { createPrisms } from './ui/prisms.js';
 import { createRelief } from './ui/relief3d.js';
 import { createModel } from './ui/model.js';
 import { createCharts } from './ui/charts.js';
+import { createRanks } from './ui/ranks.js';
+import { createPlace } from './ui/place.js';
+import { createWelcome } from './ui/welcome.js';
 
 const $ = id => document.getElementById(id);
 const loadTxt = $('loadTxt'),
@@ -66,6 +69,7 @@ try {
   app.econ = createEconomy(app);
   app.econ.load(); // small (31 KB); ready before anyone opens the Economy tab
   app.vfacts = createVecFacts(app);
+  app.ranks = createRanks(app);
   app.poster = createPoster(app);
   // links: the address remembers the open fact or state, so it can be shared (#fact=… or #state=…)
   app.share = {
@@ -121,7 +125,15 @@ try {
   app.relief = createRelief(app);
   app.model = createModel(app);
   app.charts = createCharts(app);
-  createSearch(app);
+  app.place = createPlace(app);
+  // select a state and bring it into view
+  app.goState = async id => {
+    await app.sr.load(0);
+    app.setMode?.('explore');
+    app.inspect.select({ lay: 0, id });
+    app.inspect.zoomFeat(app.inspect.feat[0].get(id));
+  };
+  app.search = createSearch(app);
   (window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => app.vfacts.preload(), { timeout: 2500 }); // facts and figures after the first view
   // the name is the home button: back to the plain map of all India
   $('brandBtn').addEventListener('click', () => {
@@ -149,6 +161,8 @@ try {
     await app.studio.spotOnMap(h.get('spot').split(',').map(k => (/^\d+$/.test(k) ? +k : k)));
   } else if (h.get('model')) {
     await app.model.open(h.get('model'), { season: h.get('s'), time: h.get('t') == null ? NaN : +h.get('t'), place: h.get('p') });
+  } else if (+h.get('place') && app.inspect.feat[0].get(+h.get('place'))) {
+    await app.place.open(+h.get('place'));
   } else if (h.get('charts')) {
     await app.charts.open(+h.get('charts') || 0);
   } else if (h.get('uts')) {
@@ -202,6 +216,7 @@ try {
     await new Promise(r => setTimeout(r, 750));
     app.mapplus.goAt(h.get('at'));
   }
+  createWelcome(app, location.hash.length > 1);
   $('load').classList.add('gone');
   setTimeout(() => $('load').remove(), 600);
 } catch (err) {
