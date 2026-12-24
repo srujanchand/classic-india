@@ -1,5 +1,5 @@
 // One plain sentence for each data map, worked out from the figures themselves, so it stays true if the data changes.
-// c: { out: Map(id → value), f: formatter, india, name: id → place name, lay: 0 states / 1 districts, weigh: () => [[people, km²], …] }
+// c: { out: Map(id → value), f: formatter, india, name: id → place name, lay: 0 states / 1 districts }
 const WORD = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const own = n => n + '’s';
 // 0.63 → "More than three in five"
@@ -34,7 +34,7 @@ export function headline(k, c) {
     Lo = c.name(lo[0]),
     fh = c.f(hi[1]),
     fl = c.f(lo[1]),
-    homes = t => `${share(c.india)}${/half$/.test(share(c.india)) ? ' of' : ''} homes had ${t} in 2011`;
+    of = t => `${share(c.india)}${/half$/.test(share(c.india)) ? ' of' : ''} ${t}`;
   switch (k) {
     case 'epc': {
       const r = hi[1] / lo[1],
@@ -52,45 +52,30 @@ export function headline(k, c) {
     case 'esvc':
       return `Services are ${fh} of ${own(H)} economy, but ${fl} of ${own(Lo)}`;
     case 'dens': {
-      // the most crowded districts first, until they hold half of the people
-      const w = c.weigh?.() || [],
-        P = w.reduce((s, q) => s + q[0], 0),
-        A = w.reduce((s, q) => s + q[1], 0);
-      let p = 0,
-        a = 0;
-      for (const q of w.sort((x, y) => y[0] / y[1] - x[0] / x[1])) {
-        if (p >= P / 2) break;
-        p += q[0];
-        a += q[1];
-      }
-      return A ? `Half of India’s people lived on ${Math.round((a / A) * 100)}% of its land in 2011` : `${H} is the most crowded district`;
+      // cities that are territories of their own would always win, so the sentence is about states
+      const st = [...c.out].filter(q => !c.city?.(q[0])).sort((a, b) => b[1] - a[1])[0] || hi;
+      return `${c.name(st[0])} is the most crowded state: ${c.f(st[1])} people per km²`;
     }
     case 'lit':
-      return `${share(c.india)}${/half$/.test(share(c.india)) ? ' of' : ''} people could read and write in 2011`;
-    case 'gap': {
-      const n = [...c.out.values()].filter(v => v > 0).length;
-      return `More men than women could read in ${n} of ${c.out.size} districts`;
-    }
+      return of('women can read');
+    case 'school':
+      return of('women finished ten years of school');
     case 'sex':
-      return `India had ${c.f(c.india)} women for every 1,000 men in 2011`;
-    case 'pop':
-      return `${H} had more people than any other district in 2011`;
+      return `The survey found ${c.f(c.india)} women for every 1,000 men`;
     case 'elec':
-      return homes('electric light');
+      return of('people have electricity at home');
     case 'toilet':
-      return homes('a toilet');
-    case 'lpg':
-      return homes('gas to cook with');
-    case 'tap':
-      return homes('tap water');
-    case 'phone':
-      return homes('a phone');
+      return of('people have an improved toilet at home');
+    case 'fuel':
+      return of('homes cook with clean fuel');
+    case 'water':
+      return of('people drink from an improved source');
+    case 'cover':
+      return of('homes have some health cover');
     case 'air':
       return `On average, a place in India is ${c.f(c.india)} from an airport`;
     case 'port':
       return `On average, a place in India is ${c.f(c.india)} from a sea port`;
-    case 'reach':
-      return `${fh} people lived within 100 km of ${H} in 2011`;
     default:
       return `${H} is highest, at ${fh}`;
   }

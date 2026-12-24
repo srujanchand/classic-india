@@ -38,9 +38,9 @@ export const DIVERGING = ['#b4552f', '#ebc39c', '#e7e2d8', '#97d2cb', '#1f7d7a']
 export const SECTORS = ['#0a949c', '#d17d05', '#6a4fc9'];
 const TOPIC = {
   money: ['epc', 'egr', 'esdp', 'eagri', 'eind', 'esvc'],
-  people: ['lit', 'gap', 'sex', 'dens', 'density', 'pop', 'litF', 'litM'],
-  homes: ['elec', 'toilet', 'lpg', 'tap', 'phone'],
-  reach: ['reach', 'air', 'port', 'rail', 'road', 'big'],
+  people: ['lit', 'school', 'net', 'sex', 'dens', 'density', 'pop', 'litM'],
+  homes: ['elec', 'toilet', 'fuel', 'water', 'cover'],
+  reach: ['air', 'port', 'rail', 'road', 'big'],
   land: ['urban', 'flat', 'height', 'peak', 'area', 'slope', 'low', 'mean', 'low300'],
   water: ['coast', 'sea'],
   risk: ['abroad', 'border', 'nb'],
