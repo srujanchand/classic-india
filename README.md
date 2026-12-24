@@ -34,6 +34,7 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
 - **Learn:** facts in five topics (land, water, people, money, borders), each led by its finding and drawn on the map; a story; the places that shape India's frontiers, and what happens if the sea rises.
 - **Explore:** a wall of 21 posters, one for every topic and special view, each drawn in code in its own style (80s neon, cartoon, painted houses, Art Deco, watercolour, folk line painting, linocut, airmail stamps, blueprint, pop art and more) in `js/ui/posters.js`. Every one keeps a calm top for the title and has something coral in it.
 - **Menu:** share, save as a picture, make a poster, measure a distance.
+- **My farm:** a page for farmers, for every district of India and 30 crops, in English, Telugu and Hindi, made for a phone. Pick a place or let the phone find it, tap your soil and your water, and one crop comes first: is the water enough, what is left after costs, when to sow. Below it, every crop with its reasons, by safety or by money, and a grid of six soils by four levels of water. A picture of the answer can be sent to others. *My crop*: the crop's year (sow, must not go dry, harvest), what your land gives, how often the harvest fails. *Water*: how much land your water can cover, how deep the wells near you are, and the rain. *Money*: support prices, your own sums, and two crops side by side. *India*: a D3 map of all districts that plays 26 years of harvests. Land in acres, bigha or hectares, harvest in quintals, bags or kg, depth in feet or metres, and a small tool to measure a field by walking it. What a farmer taps, types or shares of their location stays on the phone.
 - **Economy:** every state's income per person, growth, size and what its economy is made of (RBI Handbook of Statistics 2025-26), on the state card, as map shading, in Compare and in India in small maps.
 - **Islands and Union Territories:** every UT and the larger islands drawn side by side on one page, islands grouped by where they are.
 - **Paper models:** Uttarakhand, Kerala, Telangana, Ladakh, Jammu & Kashmir, Uttar Pradesh, West Bengal and the Seven Sisters (seven states in one model), cut from sheets of paper. Each builds itself, then you can change the season, move the sun and visit its places. To add a state, give it an entry in `js/core/models.js` or `models2.js`; its landmarks, trees, animals and boats are drawn in `js/ui/landmarks.js` and `landmarks2.js`.
@@ -75,6 +76,7 @@ The address bar remembers what you're looking at, so any view can be shared:
 |---|---|
 | `#state=16` | a state (by id) |
 | `#place=16` | a state's own page (by id) |
+| `#farm=siddipet-692&tab=grow&crop=cotton&lang=te&field=red.medium.some.r` | My farm: a district (name and government code), a state (`punjab`) or `india`, with tab (`grow`, `crop`, `water`, `money`, `india`), crop, language (`en`, `te`, `hi`) and field (soil, depth, water, season) |
 | `#dist=123` | a district (by id) |
 | `#shade=toilet` | the map shaded by a measure |
 | `#at=78.5,17.4,6` | a view: longitude, latitude, zoom relative to all of India |
@@ -107,6 +109,7 @@ js/
     matrix.js           small-multiple maps and round legend breaks
     styles.js           the Map style panel: looks and what to show
     place.js            the page for one state, and its share card
+    farm.js             My farm: the page (pictures in farmviz.js, more pictures in farmplan.js, rules for what grows in core/cropfit.js, the sowing calendar in core/cropcal.js, words in farmwords.js, farmwords2.js and farmwords3.js, place names in farmnames.js, crop drawings in farmart.js)
     ranks.js            where each state ranks, and your own state
     welcome.js          the start page
     truesize.js         True size: places dragged across a world map at their real size
