@@ -25,6 +25,9 @@ npm i mapshaper world-atlas topojson-client topojson-server topojson-simplify d3
 | 6 | `python3 -I tools/ne_build.py sources/ne data/infra.json` | Natural Earth 1:10m roads, railroads, urban areas, lakes and airports (GeoJSON) | `data/infra.json` |
 | 7 | `python3 -I tools/ports_build.py sources/ne/ne_10m_ports.geojson data/infra.json` | Natural Earth 1:10m ports | adds ports to `data/infra.json` |
 | 8 | `node tools/world_build.mjs 0.3` | (none: uses the world-atlas npm package, Natural Earth 1:50m) | `data/world.topo.json` |
+| 9 | `python3 -I tools/farm_shapes.py <folder> all.geojson`, then `mapshaper all.geojson snap snap-interval=0.0004 -clean gap-fill-area=20km2 -dissolve2 c copy-fields=n,s -simplify weighted 0.9% keep-shapes -clean -filter-islands min-area=4km2 -rename-layers d -o map.topo.json format=topojson quantization=20000` | the `*_DISTRICTS.geojson` files of INDIAN-SHAPEFILES, in one folder | `map.topo.json` for the next step |
+| 10 | `python3 -I tools/farm_build.py <crop csv> <rain csv> map.topo.json data/districts.topo.json data/farm` | the two India Data Portal files named in DATA.md; needs `pip install shapely` | everything in `data/farm/` |
+| 11 | `python3 -I tools/farm_water.py <wells csv> data/farm/map.topo.json data/farm/index.json data/farm/water.json` | the Central Ground Water Board file named in DATA.md | `data/farm/water.json` |
 
 `build_data.py` can use a sharper height source: `DEM_TIF=path/to/srtm.tif RES=24 python3 -I tools/build_data.py`. If you change `RES`, check the rest of the app, which expects the 1/12° grid.
 
