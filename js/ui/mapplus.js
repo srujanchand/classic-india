@@ -220,12 +220,37 @@ export function createMapPlus(app) {
     if (my !== turn) return; // another map was picked meanwhile
     const scale = niceScale([...r.out.values()], rampFor(k));
     if (k === 'epc') await app.vfacts.helpers().loadPeople();
-    cur = { k, ...r, lay: r.lay ?? 1, scale, find: story(r, k), notes: notesFor(k, r), pin: null };
+    const list = await rankList(k, r);
+    if (my !== turn) return;
+    cur = { k, ...r, list, lay: r.lay ?? 1, scale, find: story(r, k), notes: notesFor(k, r), pin: null };
     paint(null);
     card();
     sync();
     if (whole) I.home(first ? 420 : 0);
     if (!quiet) app.share.set({ shade: k, ...atParam() });
+  }
+  // every state, first to last. District maps rank the states' own figures, from the same source.
+  async function rankList(k, r) {
+    if ((r.lay ?? 1) === 0) return [...r.out].sort((a, b) => b[1] - a[1]);
+    if (byKey[k][3] === 'c') {
+      const C = app.compare.parts();
+      return [...app.vfacts.helpers().PPL.s].map(([id, q]) => [id, C.DM[k][1](q)]).filter(q => Number.isFinite(q[1])).sort((a, b) => b[1] - a[1]);
+    }
+    const L = await app.city.build();
+    return L.peers.states.map(q => [+q.k, q.m[k]]).filter(q => q[0] && Number.isFinite(q[1])).sort((a, b) => b[1] - a[1]);
+  }
+  let flip = false,
+    openList = null; // whether the list is open: decided by the space there is, until someone chooses
+  function listHTML() {
+    const far = ['air', 'port'].includes(cur.k),
+      up = flip !== far, // for distances the nearest comes first
+      l = up ? [...cur.list].reverse() : cur.list,
+      n = l.length,
+      mx = Math.max(...l.map(q => q[1])),
+      home = app.ranks.home(),
+      li = (q, i) => `<li><button data-st="${q[0]}"${q[0] === home ? ' class="me"' : ''}><i>${up !== far ? n - i : i + 1}</i><span>${esc(app.D.names[q[0] - 1])}</span><b>${esc(cur.f(q[1]))}</b><s style="width:${Math.max(1.5, (q[1] / mx) * 100)}%"></s></button></li>`,
+      hi = l.findIndex(q => q[0] === home);
+    return `<div class="shlh"><span>${hi >= 0 ? `Your state: ${up !== far ? n - hi : hi + 1} of ${n}` : `${n} states and territories`}</span><button class="textbtn" id="shFlip">${flip ? (far ? 'Nearest first' : 'Highest first') : far ? 'Farthest first' : 'Lowest first'}</button></div><ol>${l.map(li).join('')}</ol>`;
   }
   // colour the map; only: one colour of the scale to pick out, the rest turn pale
   const paint = only => I.setShade({ k: cur.k, vals: [...cur.out].map(([id, v]) => [id, cur.scale(v)]), raw: cur.out, f: cur.f, label: cur.label, lay: cur.lay, only, notes: cur.notes, name: id => placeName(cur?.lay ?? 1, id) });
@@ -270,8 +295,32 @@ export function createMapPlus(app) {
         .join('')}</span></div>
       <p class="shnow" id="shNow" role="status"></p>
       <div class="shends">${['air', 'port'].includes(cur.k) ? end('Closest', lo) + end('Farthest', hi) : end('Lowest', lo) + end('Highest', hi)}</div>
+      ${cur.list.length > 5 ? `<details class="shrank" id="shRank"${(openList ?? (innerWidth > 700 && innerHeight > 760)) ? ' open' : ''}><summary>All states, ranked</summary><div>${listHTML()}</div></details>` : ''}
       <div class="shfoot"><button class="ib" id="shPrev" aria-label="Previous map">${svg('M14.5 5l-7 7 7 7')}</button><button class="shnext" id="shNext"><small>Next</small> <span>${esc(menuName(ORDER[(i + 1) % ORDER.length]))}</span> ${svg('M9.5 5l7 7-7 7')}</button><button class="ib" id="shSave" aria-label="Save as a picture">${svg('M12 4v11m0 0l-4-4m4 4l4-4M5 19h14')}</button></div>
       ${FACTS[topicName(cur.k)] ? `<button class="shmore" id="shMore">Facts about ${FACTS[topicName(cur.k)].toLowerCase()}</button>` : ''}<details class="shsrc"><summary>Source</summary><p>${esc(cur.src)}.${cur.lay === 0 ? '' : ' On an older set of 640 districts; one that has been split since shows the figure of the part that kept its name.'}${missing ? ' Striped places have no figures.' : ''}</p></details>`;
+    const rank = $('shRank');
+    if (rank) {
+      rank.ontoggle = () => {
+        el.classList.toggle('listed', rank.open);
+      };
+      rank.querySelector('summary').onclick = () => (openList = !rank.open);
+      el.classList.toggle('listed', rank.open);
+      el.classList.toggle('bystate', cur.lay === 0);
+      rank.onclick = e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.id === 'shFlip') {
+          flip = !flip;
+          rank.lastElementChild.innerHTML = listHTML();
+          $('shFlip').focus({ preventScroll: true });
+        } else if (b.dataset.st) {
+          el.classList.add('full'); // the card stays open, so the next name is one tap away
+          I.select({ lay: 0, id: +b.dataset.st });
+          rank.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+          b.classList.add('on');
+        }
+      };
+    } else el.classList.remove('listed');
     $('shadeSel2').onchange = e => set(e.target.value || null);
     $('shX').onclick = () => set(null);
     $('shMin').onclick = () => {

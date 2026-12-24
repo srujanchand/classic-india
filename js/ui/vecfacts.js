@@ -2038,8 +2038,7 @@ export function createVecFacts(app) {
   }
 
   // ---- the place card: what's at the point you tapped, and the state or district it is in
-  let placeTab = 'overview',
-    locD = null;
+  let locD = null;
   const SEAS = cfg.seaNames;
   function locator(id) {
     const xs = [],
@@ -2152,119 +2151,100 @@ export function createVecFacts(app) {
       .join(', ')}${T.length > 4 ? ` <small>and ${T.length - 4} more</small>` : ''}</dd></dl>`;
   }
   const ICO = {
-      focus: 'M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
-      crowd: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M16 11a2.5 2.5 0 1 0 0-5M17 14c2.5.3 4.5 2 4.5 5',
       share: 'M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6',
+      go: 'M9.5 5l7 7-7 7',
     },
-    ico = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-  // Summary: the three numbers people ask first, then one line per topic that opens its tab
-  function summaryHTML(sel, F, s, nm, st, pt) {
-    const r = v => fmt(Math.round(v / 100) * 100),
-      r5 = v => fmt(v < 5 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5),
-      ec = st && app.econ?.ready() ? app.econ.stat(nm) : null,
-      cr = PPL ? (sel.lay ? PPL.d : PPL.s).get(sel.id) : null;
-    if (!PPL) loadPeople().then(() => I.selected?.()?.id === sel.id && I.select(sel));
-    const ppl = people,
-      rk = k => {
-        const all = ranksOf(sel.lay, k),
-          i = all.findIndex(q => q[0] === sel.id) + 1;
-        return i ? [i, all.length] : null;
-      },
-      dens = cr?.pop ? cr.pop / F.area : NaN,
-      p0 = v => (Number.isFinite(v) ? Math.round(v) + '%' : '–'),
-      kpi = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`,
-      kpis = [
-        st ? kpi(cr ? ppl(cr.pop) : '…', 'people (2026)') : kpi(cr ? p0(cr.lit) : '–', 'women can read'),
-        st ? kpi(ec ? app.econ.rs(ec.pc) : '–', 'income per person') : kpi(cr ? p0(cr.toilet) : '–', 'have a good toilet'),
-        kpi(r(F.area), 'km² of land'),
-      ].join('');
-    const line = (tab, h, body) => `<button class="sumln" data-go="${tab}"><span>${h}</span><em>${body}</em><i aria-hidden="true">›</i></button>`,
-      lines = [];
-    if (cr) {
-      const rp = rk(0),
-        rd = rk(1),
-        rl = rk(2);
-      const rli = !st && rl ? (() => {
-        const sid = X.districts[sel.id - 1]?.[1],
-          inS = ranksOf(1, 2).filter(q => X.districts[q[0] - 1]?.[1] === sid);
-        return [inS.findIndex(q => q[0] === sel.id) + 1, inS.length];
-      })() : null;
-      lines.push(line('people', 'People', st ? `${rp ? `${ord(rp[0])} most people · ` : ''}${fmt(Math.round(dens))} per km²${rl ? ` · ${ord(rl[0])} for reading` : ''}` : `${rl ? `${ord(rli[0])} of ${rli[1]} in its state for reading · ${ord(rl[0])} of ${rl[1]} in India` : 'Homes, reading and school'}`));
-    }
-    if (ec) {
-      const rp = app.econ.rank('epc', nm);
-      lines.push(line('money', 'Money', `${ord(rp[0])} of ${rp[1]} per person · ${Math.round(ec.svc)}% from services${Number.isFinite(ec.gp5) ? ` · growing ${ec.gp5.toFixed(1)}% a year` : ''}`));
-    }
-    if (st) lines.push(line('land', 'Land & water', `${Number.isFinite(s.mean) ? `${fmt(Math.round(s.mean))} m average height · ` : ''}${ord(s.rankA)} largest · ${s.seas[0] ? `${Math.round(s.seas[0][1] * 100)}% drains to the ${esc(s.seas[0][0])}` : ''}`));
-    const ab = st ? abroadKm(nm) : F.outside;
-    lines.push(line('borders', 'Borders', `${F.share.length} ${F.share.length === 1 ? 'neighbour' : 'neighbours'}${F.coast > 1 ? ` · ${r5(F.coast)} km of coast` : ''}${ab > 1 ? ` · ${r5(ab)} km with other countries` : ''}`));
-    return `<div class="kpis sumk">${kpis}</div><div class="sumls">${lines.join('')}</div>${st ? '' : citiesIn(sel.id)}${pt ? hereHTML(pt) : ''}
-      ${st && I.spot() === sel.id ? app.regions?.spotHTML(sel.id) || '' : ''}
-      <div class="row acts2"><button class="pill dark" id="${st ? 'iCmp' : 'iDCmp'}">Compare</button><button class="pill" id="i3d">See in 3D</button></div>${st && app.model?.has(D.names[sel.id - 1]) ? `<button class="mdgo" id="iModel"><canvas width="1" height="1" data-model="${app.model.has(D.names[sel.id - 1])}"></canvas><span><b>See it in paper</b><small>Watch the state build itself, then change the season</small></span></button>` : ''}
-      <div class="acts3">${st ? `<button class="act" id="iSpot">${ico('focus')}${I.spot() === sel.id ? 'Show all' : 'Focus'}</button>` : ''}${st ? `<button class="act" id="iDens">${ico('crowd')}Crowding</button>` : ''}<button class="act" id="iLink">${ico('share')}Share</button></div>`;
+    ico = (k, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
+  // one line of the card: what, how much, and where that stands. With a data map behind it, a tap opens that map.
+  const rk = (n, v, r, map) => `<${map ? `button data-map="${map}"` : 'div'} class="rk"><span>${n}</span><b>${v}</b><em>${r}</em></${map ? 'button' : 'div'}>`,
+    r5 = v => fmt(v < 5 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5);
+  function stateRows(id) {
+    const Q = app.ranks;
+    return [
+      ['pop', 'People, 2026'],
+      ['dens', 'People per km²'],
+      ['epc', 'Income per person'],
+      ['lit', 'Women who can read'],
+      ['fuel', 'Cook with clean fuel'],
+      ['area', 'Area, km²'],
+    ]
+      .map(([k, n]) => {
+        const r = Q.one(id, k);
+        return r ? rk(n, r.t, Q.place(r), r.map) : '';
+      })
+      .join('');
   }
+  function districtRows(id) {
+    const r = PPL.d.get(id),
+      sid = X.districts[id - 1]?.[1];
+    if (!r) return '<p class="note">There are no figures for this district.</p>';
+    return [
+      [2, 'lit'],
+      [3, 'school'],
+      [6, 'toilet'],
+      [7, 'fuel'],
+      [9, 'cover'],
+    ]
+      .map(([k, map]) => {
+        const all = ranksOf(1, k).filter(q => X.districts[q[0] - 1]?.[1] === sid),
+          i = all.findIndex(q => q[0] === id) + 1;
+        return i ? rk(PEOPLE[k][0], PEOPLE[k][2](PEOPLE[k][1](r)), all.length > 1 ? `${ord(i)} of ${all.length}` : '', map) : '';
+      })
+      .join('');
+  }
+  // the line that opens a card: what a state is known for, or how a district does on reading
+  const ofTen = v => (v >= 95 ? 'Nearly every woman' : v <= 12 ? 'Only one in ten women' : `${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][Math.round(v / 10)]} in ten women`);
+  const districtLine = id => {
+    const v = PPL?.d.get(id)?.lit;
+    return Number.isFinite(v) ? `${ofTen(v)} here can read` : '';
+  };
+  const landHTML = (s, F) => {
+      const pc = v => (v * 100).toFixed(v < 0.1 ? 1 : 0),
+        r = v => fmt(Math.round(v / 100) * 100);
+      return `<dl>${Number.isFinite(s.max) ? `<dt>Average height</dt><dd>${fmt(Math.round(s.mean))} m <small>(${ord(s.rankH)} of ${D.names.filter((_, q) => Number.isFinite(stateStats().get(q + 1)?.mean)).length})</small></dd><dt>Highest ground</dt><dd>${fmt(Math.round(s.max / 10) * 10)} m <small>(9 km average)</small></dd><dt>Below 300 m</dt><dd>${pc(s.low300)}%</dd>
+        <dt>If the sea rose 10 m</dt><dd>${s.fb < 50 ? 'almost none' : `${r(s.fa)}–${r(s.fb)} km² <small>(${pc(s.fa / s.cells)}–${pc(s.fb / s.cells)}%)</small>`}</dd>` : ''}</dl><p class="note">${Number.isFinite(s.max) ? 'Heights come in 28 m steps, so sea-level answers are ranges.' : 'These islands are too small for this map’s height data. They stand only a few metres above the sea.'}</p>
+        <p class="sub">Where the rain goes</p><dl>${s.seas.map(([n, v]) => `<dt>Rain to ${esc(n)}</dt><dd>${Math.round(v * 100)}%</dd>`).join('')}${s.basins.length ? `<dt>River families</dt><dd>${s.basins.map(([b, v]) => `${esc(b)} ${Math.round(v * 100)}%`).join(', ')}</dd>` : ''}</dl><p class="note">Shares are of the state’s land, not of the amount of rain.</p>`;
+    },
+    bordersHTML = (F, nm, brief) => {
+      const ab = nm ? abroadKm(nm) : F.outside,
+        ctry = nm ? F2?.stateCountries?.[nm] : null;
+      return `<dl>${F.coast > 1 ? `<dt>Coast</dt><dd>${r5(F.coast)} km</dd>` : ''}${ab > 1 ? `<dt>With other countries</dt><dd>${r5(ab)} km</dd>` : ''}${ctry?.length ? `<dt>Countries</dt><dd>${ctry.map(([c]) => esc(c)).join(', ')}</dd>` : ''}</dl>
+        ${F.share.length && !brief ? `<p class="sub">Shares a border with</p><div class="shares">${F.share.map(([n, km]) => `<div><span>${esc(n)}</span><b>${r5(km)} km</b><s style="width:${Math.max(4, (km / F.share[0][1]) * 100)}%"></s></div>`).join('')}</div>` : ''}
+        <p class="note">Measured on simplified borders (points every 300–500 m) along the curve of the Earth.</p>`;
+    };
+  const parts = id => ({ land: landHTML(stateStats().get(id), I.facts(0, id)), borders: bordersHTML(I.facts(0, id), D.names[id - 1], true), money: app.econ.cardHTML(D.names[id - 1]) });
+  // The place card is one short page: a line worth knowing, a few figures with their rank, three buttons.
+  // A state also has a full page (js/ui/place.js); a district keeps its other figures folded at the end.
   function placeCard(sel, F) {
     const pt = sel.pt;
     if (!F)
       return `<p class="where">${pt && geo.isO(geo.cellAt(...pt)) ? 'Sea' : 'Outside India’s official outline'}</p><h3>This spot</h3>${pt ? hereHTML(pt) : ''}`;
     const nm = F.f.properties.n,
-      r5 = v => fmt(v < 5 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5),
       st = !sel.lay,
-      s = st ? stateStats().get(sel.id) : null,
       cap = st ? CAP[nm] : null,
-      ctry = st ? F2?.stateCountries?.[nm] : null,
-      r = v => fmt(Math.round(v / 100) * 100),
-      pc = v => (v * 100).toFixed(v < 0.1 ? 1 : 0);
-    const tabs = st
-      ? [
-          ['overview', 'Summary'],
-          ['people', 'People'],
-          ['money', 'Money'],
-          ['land', 'Land'],
-          ['borders', 'Borders'],
-        ]
-      : [
-          ['overview', 'Summary'],
-          ['people', 'People'],
-          ['borders', 'Borders'],
-        ];
-    if (!tabs.some(t => t[0] === placeTab)) placeTab = 'overview';
-    const sec = (k, html) => `<section data-pt="${k}"${placeTab === k ? '' : ' hidden'}>${html}</section>`;
-    return `<div class="phead">${st ? locator(sel.id) : ''}<div><p class="where">${sel.lay ? `District of ${esc(D.names[F.st - 1] || '')}` : UTS.includes(nm) ? 'Union Territory' : 'State'}</p><h3>${esc(nm)}</h3>${cap ? `<p class="capl">Capital: ${esc(cap[0])}</p>` : ''}</div><button class="ib zoomto" id="iZoom" aria-label="Zoom to ${esc(nm)}" title="Zoom to ${esc(nm)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
-      <div class="seg ptabs" role="group">${tabs.map(([k, n]) => `<button data-pt="${k}" aria-pressed="${placeTab === k}">${n}</button>`).join('')}</div>
-      ${sec('overview', summaryHTML(sel, F, s, nm, st, pt))}
-      ${sec('people', peopleHTML(sel, F))}
-      ${st ? sec('money', app.econ ? app.econ.cardHTML(nm) : '') : ''}
-      ${sec(
-        'borders',
-        `<dl>${F.coast > 1 ? `<dt>Coast</dt><dd>${r5(F.coast)} km</dd>` : ''}${(st ? abroadKm(nm) : F.outside) > 1 ? `<dt>With other countries</dt><dd>${r5(st ? abroadKm(nm) : F.outside)} km</dd>` : ''}${ctry?.length ? `<dt>Countries</dt><dd>${ctry.map(([c]) => esc(c)).join(', ')}</dd>` : ''}</dl>
-        ${F.share.length ? `<p class="sub">Shares a border with</p><div class="shares">${F.share.map(([n, km]) => `<div><span>${esc(n)}</span><b>${r5(km)} km</b><s style="width:${Math.max(4, (km / F.share[0][1]) * 100)}%"></s></div>`).join('')}</div>` : ''}
-        <p class="note">Measured on simplified borders (points every 300–500 m) along the curve of the Earth.</p>`,
-      )}
-      ${
-        st
-          ? sec(
-              'land',
-              `<dl>${Number.isFinite(s.max) ? `<dt>Average height</dt><dd>${fmt(Math.round(s.mean))} m <small>(${ord(s.rankH)} of ${stateStats().n})</small></dd><dt>Highest ground</dt><dd>${fmt(Math.round(s.max / 10) * 10)} m <small>(9 km average)</small></dd><dt>Below 300 m</dt><dd>${pc(s.low300)}%</dd>
-        <dt>If the sea rose 10 m</dt><dd>${s.fb < 50 ? 'almost none' : `${r(s.fa)}–${r(s.fb)} km² <small>(${pc(s.fa / s.cells)}–${pc(s.fb / s.cells)}%)</small>`}</dd>` : ''}</dl><p class="note">${Number.isFinite(s.max) ? 'Heights come in 28 m steps, so sea-level answers are ranges.' : 'These islands are too small for this map’s height data. They stand only a few metres above the sea.'}</p>
-        <p class="sub">Where the rain goes</p><dl>${s.seas.map(([n, v]) => `<dt>Rain to ${esc(n)}</dt><dd>${Math.round(v * 100)}%</dd>`).join('')}${s.basins.length ? `<dt>River families</dt><dd>${s.basins.map(([b, v]) => `${esc(b)} ${Math.round(v * 100)}%`).join(', ')}</dd>` : ''}${F.coast > 1 ? `<dt>Coast</dt><dd>${r5(F.coast)} km</dd>` : ''}</dl><p class="note">Shares are of the state’s land, not of the amount of rain.</p>`,
-            )
-          : ''
-      }`;
+      ok = PPL && (!st || app.ranks.ready());
+    if (!ok) (st ? app.ranks.load() : loadPeople()).then(() => I.selected?.()?.id === sel.id && I.selected().lay === sel.lay && I.select(sel));
+    const ab = st ? abroadKm(nm) : F.outside,
+      line = ok ? (st ? app.ranks.known(sel.id) : districtLine(sel.id)) : '',
+      next = [F.share.length && `${F.share.length} ${F.share.length === 1 ? 'neighbour' : 'neighbours'}`, F.coast > 1 && `${r5(F.coast)} km of coast`, ab > 1 && `${r5(ab)} km with other countries`].filter(Boolean).join(' · '),
+      fold = (t, h) => (h ? `<details class="pfold"><summary>${t}</summary>${h}</details>` : ''),
+      model = st && app.model?.has(nm),
+      home = st && app.ranks.home() === sel.id;
+    return `<div class="phead">${st ? locator(sel.id) : ''}<div><p class="where">${sel.lay ? `District of ${esc(D.names[F.st - 1] || '')}` : home ? 'Your state' : UTS.includes(nm) ? 'Union Territory' : 'State'}</p><h3 role="heading" aria-level="2">${esc(nm)}</h3>${cap ? `<p class="capl">Capital: ${esc(cap[0])}</p>` : ''}</div><button class="ib zoomto" id="iZoom" aria-label="Zoom to ${esc(nm)}" title="Zoom to ${esc(nm)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+      ${line ? `<p class="known">${esc(line)}.</p>` : ''}
+      <div class="rks">${ok ? (st ? stateRows(sel.id) : districtRows(sel.id)) : '<p class="note">Loading…</p>'}</div>
+      ${next ? `<p class="nexto">${next}</p>` : ''}
+      ${st && I.spot() === sel.id ? app.regions?.spotHTML(sel.id) || '' : ''}
+      ${st ? `<button class="moreabout" id="iMore">Everything about ${esc(nm)}${ico('go', 16)}</button>` : ''}
+      <div class="acts4"><button class="pill dark" id="${st ? 'iCmp' : 'iDCmp'}">Compare</button><button class="pill" id="i3d">3D</button><button class="pill" id="iLink">${ico('share', 16)}<span>Share</span></button></div>
+      ${st && I.spot() === sel.id ? '<button class="textbtn" id="iSpot">Show all of India</button>' : ''}
+      ${model ? `<button class="mdgo" id="iModel"><canvas width="1" height="1" data-model="${model}"></canvas><span><b>See it in paper</b><small>Watch it build itself, then change the season</small></span></button>` : ''}
+      ${pt ? fold('The spot you tapped', hereHTML(pt)) : ''}${st ? '' : fold('All its figures', peopleHTML(sel, F)) + fold('Borders and cities', citiesIn(sel.id) + bordersHTML(F))}`;
   }
   function bindPlace(sel, F) {
     const root = I.info;
-    root.querySelectorAll('.sumln').forEach(
-      b => (b.onclick = () => root.querySelector(`.ptabs button[data-pt="${b.dataset.go}"]`)?.click()),
-    );
-    root.querySelectorAll('.ptabs button').forEach(
-      b =>
-        (b.onclick = () => {
-          placeTab = b.dataset.pt;
-          root.querySelectorAll('.ptabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
-          root.querySelectorAll('section[data-pt]').forEach(x => (x.hidden = x.dataset.pt !== placeTab));
-        }),
-    );
+    root.querySelectorAll('.rk[data-map]').forEach(b => (b.onclick = () => app.mapplus.set(b.dataset.map)));
+    $('iMore') && ($('iMore').onclick = () => app.place.open(sel.id));
     $('hereRain') &&
       ($('hereRain').onclick = () => {
         const r = rainPath(...sel.pt);
@@ -2291,7 +2271,6 @@ export function createVecFacts(app) {
       });
     if (!F) return;
     $('iSpot') && ($('iSpot').onclick = () => app.regions.spotlight(sel.id));
-    $('iDens') && ($('iDens').onclick = () => app.mapplus.set('dens'));
     if ($('iModel')) {
       const c = $('iModel').querySelector('canvas');
       app.model.picture(c, c.dataset.model);
@@ -2302,7 +2281,7 @@ export function createVecFacts(app) {
     if (I.spot() === sel.id) app.regions?.bindSpot(sel.id);
     $('iZoom') && ($('iZoom').onclick = () => I.zoomFeat(F.f));
     $('iCmp') && ($('iCmp').onclick = () => compareWith(sel.id));
-    $('iLink') && ($('iLink').onclick = () => app.share?.copy(sel.lay ? { dist: sel.id } : { state: sel.id }, $('iLink')));
+    $('iLink') && ($('iLink').onclick = () => app.share?.copy(sel.lay ? { dist: sel.id } : { state: sel.id }, $('iLink').querySelector('span')));
   }
 
   // compare two states: numbers side by side, both drawn on the map
@@ -3148,9 +3127,12 @@ export function createVecFacts(app) {
     fitF,
     ord,
     TOTAL,
+    people,
   });
   return {
     helpers,
+    parts,
+    capital: n => CAP[n],
     setTab: t => {
       tab = t;
     },

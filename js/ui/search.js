@@ -1,4 +1,5 @@
-// Find a place or a fact: states and Union Territories, districts, towns, and the facts in Learn. Recent picks show when the box is empty.
+// Find anything: states and Union Territories, districts, towns, regions, data maps, 3D models and the facts in Learn.
+// An empty box offers your state, recent picks, popular states and a few things to try.
 import { esc } from '../core/stats.js';
 
 export function createSearch(app) {
@@ -32,7 +33,16 @@ export function createSearch(app) {
     ...(X.towns || []).map(t => ({ n: t[0], sub: 'Town', kind: 2, lo: t[1], la: t[2], pop: t[3] || 0 })),
   ].map(x => ({ ...x, key: norm(x.n) }));
   const regionItems = () => [...(app.regions?.groups || []).map(g => ({ n: g.n, sub: g.sub, kind: 4, key: norm(g.n + ' ' + g.sub + ' region zone'), rk: g.key })), { n: 'Make your own region', sub: 'Tap states to build one', kind: 4, key: 'make your own region custom build', rk: '' }];
-  const TYPE = ['State', 'District', 'Town', 'Fact', 'Region'];
+  const TYPE = ['State', 'District', 'Town', 'Fact', 'Region', 'Map', '3D', 'Read'];
+  // data maps, paper models and the charts page can be found by name too
+  let things = null;
+  const thingItems = () =>
+    (things ??= [
+      ...(app.mapplus?.menu || []).flatMap(([g, l]) => l.map(([k, n]) => ({ n, sub: `${g} map`, kind: 5, run: () => app.mapplus.set(k), key: norm(`${n} ${g} map data`) }))),
+      ...(app.model?.all() || []).map(([k, n]) => ({ n: `${n} in paper`, sub: '3D model', kind: 6, run: () => app.model.open(k), key: norm(`${n} in paper 3d model`) })),
+      { n: 'India in 12 charts', sub: 'Five-minute read', kind: 7, run: () => app.charts.open(), key: 'india in 12 charts graphs statistics' },
+      { n: 'India in 3D', sub: 'Move the sun', kind: 6, run: () => app.alt.show('relief', true, 0), key: 'india in 3d relief mountains' },
+    ]);
   let facts = null;
   const factItems = () =>
     facts?.length
@@ -61,7 +71,7 @@ export function createSearch(app) {
     if (!k) return [];
     const score = x =>
       x.key === k ? 0 : x.key.startsWith(k) ? 1 : x.key.split(' ').some(w => w.startsWith(k)) ? 2 : x.key.includes(k) ? 3 : 9;
-    return [...items, ...regionItems(), ...factItems()]
+    return [...items, ...regionItems(), ...thingItems(), ...factItems()]
       .map(x => [x, x.kind === 3 ? (x.key.includes(k) ? (norm(x.n).includes(k) ? 2.5 : 4) : 9) : score(x)])
       .filter(([, s]) => s < 9)
       .sort((a, b) => a[1] - b[1] || a[0].kind - b[0].kind || (b[0].pop || 0) - (a[0].pop || 0))
@@ -74,7 +84,7 @@ export function createSearch(app) {
       (hits
         .map(
           (x, i) =>
-            (heads[i] ? `<li class="qh" role="option" aria-disabled="true">${heads[i]}</li>` : '') + `<li role="option" id="qo${i}" aria-selected="${i === cur}"><span class="qt k${x.kind}">${TYPE[x.kind]}</span><b>${esc(x.n)}</b><small>${esc(x.kind === 1 ? x.sub.replace(/^District, /, '') : x.kind === 4 && !/zone$/i.test(x.n) ? x.sub : '')}</small></li>`,
+            (heads[i] ? `<li class="qh" role="option" aria-disabled="true">${heads[i]}</li>` : '') + `<li role="option" id="qo${i}" aria-selected="${i === cur}"><span class="qt k${x.kind}">${TYPE[x.kind]}</span><b>${esc(x.n)}</b><small>${esc(x.kind === 1 ? x.sub.replace(/^District, /, '') : x.kind > 3 && !/zone$/i.test(x.n) ? x.sub : '')}</small></li>`,
         )
         .join('') || (q.value.trim() ? '<li class="none">Nothing found</li>' : ''));
     list.hidden = !list.innerHTML;
@@ -87,6 +97,12 @@ export function createSearch(app) {
     q.value = x.n;
     q.blur();
     remember(x);
+    if (x.run) {
+      q.value = '';
+      app.setMode?.('explore');
+      x.run();
+      return;
+    }
     if (x.kind === 3) {
       app.vfacts.showFact(x.id);
       return;
@@ -123,13 +139,25 @@ export function createSearch(app) {
   });
   q.addEventListener('focus', () => {
     if (q.value.trim()) return;
-    const all = [...items, ...regionItems(), ...factItems()];
-    const rec = recent()
-      .map(r => all.find(x => x.n === r.n && x.kind === r.kind))
-      .filter(Boolean), regs = regionItems().filter(g => !rec.includes(g));
-    hits = [...rec, ...regs];
+    const all = [...items, ...regionItems(), ...thingItems(), ...factItems()],
+      state = n => items.find(x => x.kind === 0 && x.n === n),
+      home = app.ranks?.home(),
+      mine = home ? [items.find(x => x.kind === 0 && x.id === home)] : [],
+      rec = recent()
+        .map(r => all.find(x => x.n === r.n && x.kind === r.kind))
+        .filter(x => x && !mine.includes(x))
+        .slice(0, 3),
+      fresh = l => l.filter(x => x && !mine.includes(x) && !rec.includes(x)),
+      pop = fresh(['Maharashtra', 'Uttar Pradesh', 'Kerala', 'Tamil Nadu', 'West Bengal', 'Rajasthan'].map(state)).slice(0, 4),
+      tries = fresh([thingItems().find(x => x.n === 'Income per person'), thingItems().find(x => x.kind === 7), thingItems().find(x => x.n === 'Kerala in paper'), regionItems().find(x => x.n === 'South India'), regionItems().at(-1)]).slice(0, 4),
+      heads = {};
+    hits = [];
+    for (const [t, l] of [['Your state', mine], ['Recent', rec], ['Popular states', pop], ['Things to try', tries]]) {
+      if (l.length) heads[hits.length] = t;
+      hits.push(...l);
+    }
     cur = -1;
-    show('', rec.length ? { 0: 'Recent', [rec.length]: 'Regions and zones' } : { 0: 'Regions and zones' });
+    show('', heads);
   });
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -165,5 +193,18 @@ export function createSearch(app) {
       q.focus();
     }
   });
-  return { find };
+  // states, districts and towns only, for "Where are you from?"
+  const places = t => {
+    const k = norm(t);
+    if (!k) return [];
+    const sc = x => (x.key === k ? 0 : x.key.startsWith(k) ? 1 : x.key.split(' ').some(w => w.startsWith(k)) ? 2 : 9),
+      had = new Set();
+    return items
+      .map(x => [x, sc(x)])
+      .filter(q => q[1] < 9)
+      .sort((a, b) => a[1] - b[1] || a[0].kind - b[0].kind || (b[0].pop || 0) - (a[0].pop || 0))
+      .map(q => q[0])
+      .filter(x => (x.kind === 2 && had.has(x.key) ? false : (had.add(x.key), true))); // a town named like its district shows once
+  };
+  return { find, places };
 }

@@ -982,7 +982,15 @@ export function createCompare(app) {
           ? `<span class="arnd">Area around ${cities.map(c => `<button class="pill" data-around="${c.i}">${esc(c.name)}</button>`).join('')}<select id="cmpRad" aria-label="Distance around the city">${[25, 50, 100, 200].map(r => `<option value="${r}"${r === rad ? ' selected' : ''}>${r} km</option>`).join('')}</select></span>`
           : ''
       }</div>`;
-    return `<div class="cmppick">${chips ? `<div class="cmpchips">${chips}</div>` : ''}<div class="cmpadd"><input id="cmpQ" type="search" role="combobox" aria-expanded="false" aria-controls="cmpList" aria-autocomplete="list" autocomplete="off" aria-label="Add a state, zone, district or city" placeholder="${n >= 4 ? 'Remove one to add another' : n ? 'Add another, or tap the map' : 'Type a place, or tap the map'}"${n >= 4 ? ' disabled' : ''}><ul id="cmpList" role="listbox" aria-label="Matches" hidden></ul></div>${tools}</div>`;
+    const box = `<div class="cmpadd"><input id="cmpQ" type="search" role="combobox" aria-expanded="false" aria-controls="cmpList" aria-autocomplete="list" autocomplete="off" aria-label="Add a state, zone, district or city" placeholder="${n >= 4 ? 'Remove one to add another' : n > 1 ? 'Add another, or tap the map' : 'Pick a place'}"${n >= 4 ? ' disabled' : ''}><ul id="cmpList" role="listbox" aria-label="Matches" hidden></ul></div>`;
+    // nothing picked yet, or one place: two boxes side by side, so it is clear what to do
+    if (n < 2) {
+      const it = its.find(Boolean),
+        first = it ? `<div class="vsbox on"><i style="background:${COL[its.indexOf(it)]}"></i><b>${esc(it.name)}</b><small>${TYPE[it.type]}</small><button data-rm="${its.indexOf(it)}" aria-label="Remove ${esc(it.name)}">✕</button></div>` : `<div class="vsbox">${box}</div>`,
+        second = it ? `<div class="vsbox">${box}</div>` : '<button class="vsbox wait" id="cmpSecond"><span>and another</span></button>';
+      return `<div class="cmppick"><div class="vs">${first}<em>vs</em>${second}</div></div>`;
+    }
+    return `<div class="cmppick">${chips ? `<div class="cmpchips">${chips}</div>` : ''}${box}${tools}</div>`;
   }
   // the chosen state's land neighbours, longest shared border first (up to three)
   function neighboursOf(id) {
@@ -1003,8 +1011,19 @@ export function createCompare(app) {
       .map(([grp, ps]) => `<div class="cpg"><p class="cpgh">${esc(grp)}</p><div class="cpgb">${ps.map(([p, i]) => `<button class="pill" data-pre="${i}">${esc(p[1])}</button>`).join('')}</div></div>`)
       .join('')}<div class="cpg"><div class="cpgb"><button class="pill surp" data-surprise>Surprise me</button></div></div></div>`;
   }
+  // four pairs people like to compare; the first one is about your own state
+  function pairsHTML(its) {
+    const id = n => D.names.indexOf(n) + 1,
+      home = app.ranks?.home(),
+      st = its.find(it => it.type === 'state')?.ids[0] || home,
+      nb = st ? neighboursOf(st)[0] : 0,
+      list = [st && nb ? [st, nb] : null, [id('Kerala'), id('Tamil Nadu')], [id('Bihar'), id('Goa')], [id('Gujarat'), id('Maharashtra')], [id('Punjab'), id('Haryana')]].filter((p, i, a) => p && a.findIndex(q => q && q.join() === p.join()) === i).slice(0, 3);
+    return `<p class="cmpqh">Popular</p><div class="vspairs">${list.map(p => `<button data-nb="${p.join(',')}">${p.map(k => esc(nm(k))).join(' <em>vs</em> ')}</button>`).join('')}<button data-pre="${PRESETS.findIndex(p => p[1] === 'Mumbai and Delhi')}">Mumbai <em>vs</em> Delhi</button></div>
+      <details class="cmpqp"><summary>More ways to compare</summary><div class="cmptools"><button class="link" id="cmpDraw">Draw an area</button><button class="link" id="cmpTwo">Compare on a full page</button></div>${presetsHTML(its)}</details>`;
+  }
   function html(cmp) {
     const its = listOf(cmp);
+    if (its.length < 2 && mode === 'side') return `<p class="cmpintro">${its.length ? `What should ${esc(its[0].name)} be compared with?` : 'States, zones, districts or cities. You can also tap the map.'}</p>${picker(cmp)}${why ? `<p class="cmpwhy">${esc(why)}</p>` : ''}${pairsHTML(its)}${its.length === 1 && its[0].type === 'district' && ready ? twinHTML(its[0]) : ''}`;
     const seg = `<p class="cmpqh">How to compare</p><div class="seg cmpmode" role="group" aria-label="How to compare"><button data-cm="side" aria-pressed="${mode === 'side'}">Side by side</button><button data-cm="inside" aria-pressed="${mode === 'inside'}">Its districts</button><button data-cm="diff" aria-pressed="${mode === 'diff'}">Difference</button></div>`;
     const fold = `<details class="cmpqp"><summary>Quick picks</summary>${presetsHTML(its)}</details>`,
       studio = `<button class="stentry" id="cmpTwo"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b>See the full comparison</b><small>${its.length >= 2 ? esc(its[0].name + ' and ' + its[1].name) + ' on a full page, side by side' : 'Two places on a full page: maps side by side, true size and insights'}</small></span><i aria-hidden="true">›</i></button>`,
@@ -1263,6 +1282,7 @@ export function createCompare(app) {
           if ($('cmpList')) show();
         }, 150);
     }
+    $('cmpSecond') && ($('cmpSecond').onclick = () => $('cmpQ')?.focus());
     document.querySelectorAll('[data-rm]').forEach(
       b =>
         (b.onclick = () => {

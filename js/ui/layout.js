@@ -70,6 +70,7 @@ export function createLayout(app) {
     const a = b.dataset.act;
     if (a === 'saveview') app.mapplus?.saveView();
     else if (a === 'about') V.openTab('about');
+    else if (a === 'hello') app.welcome.open();
     else if (a === 'poster') $('iPoster').click();
     else if (a === 'measure') V.openTool('trip');
     else if (a === 'reset') {
@@ -122,7 +123,7 @@ export function createLayout(app) {
     try {
       seen = !!localStorage.getItem('im-tips');
     } catch (e) {}
-    if (seen || location.hash.length > 1 || document.querySelector('.panel:not([hidden])')) return;
+    if (seen || app.welcome?.isOpen() || location.hash.length > 1 || document.querySelector('.panel:not([hidden])')) return;
     root.insertAdjacentHTML('beforeend', '<p class="firsthint" role="status">Tap any state to see its story <button class="ib" aria-label="Dismiss">×</button></p>');
     const el = root.querySelector('.firsthint'),
       done = () => {

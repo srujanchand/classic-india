@@ -1,7 +1,7 @@
-// The "Map style" panel. Three plain questions, one answer each:
+// The "Map style" panel: how the map looks, and nothing else. Two plain questions, one answer each:
 //   Look       - four complete looks, each with a small picture of India drawn by the map itself
-//   Colour by  - one measure at a time, in four topics
 //   Show       - what is drawn on top; every switch covers the layers that belong together
+// Colouring the map by a figure has one home of its own, Explore; the panel ends with a way there.
 // Look and Show are separate, so changing the look never undoes a switch. Both choices are remembered on this device.
 export const STYLES = [
   { k: 'classic', n: 'Classic', ts: 'soft', relief: true },
@@ -34,20 +34,15 @@ const store = {
 export function createStyles(app) {
   const I = app.inspect,
     $ = id => document.getElementById(id),
-    phone = () => matchMedia('(max-width:700px)').matches,
-    panel = $('layersPanel'),
-    M = app.mapplus.menu;
-  let topic = M[0][0],
-    previews = false;
+    panel = $('layersPanel');
+  let previews = false;
 
   panel.innerHTML = `<div class="mshead"><h2>Map style</h2><button class="x" id="msX" aria-label="Close">×</button></div>
     <h3 class="msh" id="msLook">Look</h3>
     <div class="stylegrid" id="styleGrid" role="group" aria-labelledby="msLook">${STYLES.map(st => `<button class="stylecard" data-style="${st.k}" aria-pressed="false"><canvas width="96" height="96" aria-hidden="true"></canvas><b>${st.n}</b></button>`).join('')}</div>
-    <div class="msrow"><h3 class="msh" id="msCol">Colour by</h3><button class="textbtn" id="msClear" hidden>Clear</button></div>
-    <div class="topics" id="msTopics" role="group" aria-label="Topic">${M.map(([t]) => `<button data-topic="${t}" aria-pressed="false">${t}</button>`).join('')}</div>
-    <div class="picks" id="msPicks" role="group" aria-labelledby="msCol"></div>
     <h3 class="msh" id="msShow">Show</h3>
-    <div class="shows" role="group" aria-labelledby="msShow">${SHOW.map(s => `<button class="show" role="switch" data-show="${s.k}" aria-checked="false"><span>${s.n}${s.zoom ? `<small>${s.zoom}</small>` : ''}</span><i aria-hidden="true"></i></button>`).join('')}</div>`;
+    <div class="shows" role="group" aria-labelledby="msShow">${SHOW.map(s => `<button class="show" role="switch" data-show="${s.k}" aria-checked="false"><span>${s.n}${s.zoom ? `<small>${s.zoom}</small>` : ''}</span><i aria-hidden="true"></i></button>`).join('')}</div>
+    <button class="moreabout" id="msData">Maps of money, people and homes<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5l7 7-7 7"/></svg></button>`;
   const grid = $('styleGrid');
 
   // ---- look
@@ -73,49 +68,31 @@ export function createStyles(app) {
     if (!quiet) store.set('im-show', SHOW.filter(isOn).map(x => x.k).join(','));
     sync();
   }
-  // ---- colour by
-  function picks() {
-    const cur = app.mapplus.current(),
-      list = M.find(m => m[0] === topic)[1];
-    $('msPicks').innerHTML = list
-      .map(([k, n]) => `<button class="pick" data-pick="${k}" aria-pressed="${k === cur}">${n}</button>`)
-      .join('');
-    panel.querySelectorAll('[data-topic]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.topic === topic)));
-    $('msClear').hidden = !cur;
-  }
   function sync() {
     const k = now();
     grid.querySelectorAll('.stylecard').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === k && !app.mapplus.current())));
     panel.querySelectorAll('.show').forEach(b => b.setAttribute('aria-checked', String(isOn(SHOW.find(s => s.k === b.dataset.show)))));
-    picks();
   }
   const shut = () => {
     panel.hidden = true;
     $('layersBtn').setAttribute('aria-expanded', 'false');
   };
-  app.onShade = k => {
-    const t = k && M.find(m => m[1].some(q => q[0] === k));
-    if (t) topic = t[0];
-    sync();
-  };
+  app.onShade = sync;
   panel.addEventListener('click', e => {
-    e.stopPropagation(); // the pick list is redrawn on click; the panel must not think the click came from outside
+    e.stopPropagation();
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
     if (b.id === 'msX') shut();
-    else if (b.id === 'msClear') app.mapplus.set(null);
+    else if (b.id === 'msData') {
+      shut();
+      app.explore.open();
+    }
     else if (d.style) {
       app.mapplus.set(null); // looks and layers belong to the normal map
       apply(d.style);
     }
-    else if (d.topic) {
-      topic = d.topic;
-      picks();
-    } else if (d.pick) {
-      app.mapplus.set(app.mapplus.current() === d.pick ? null : d.pick);
-      if (phone()) shut();
-    } else if (d.show) {
+    else if (d.show) {
       if (app.mapplus.current()) app.mapplus.set(null);
       toggle(d.show, b.getAttribute('aria-checked') !== 'true');
     }

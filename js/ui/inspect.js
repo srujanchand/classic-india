@@ -404,6 +404,7 @@ export function createInspector(app) {
   // the rest of the region, so the sea and the neighbours run to the edge of the screen (loaded after the first view)
   let stOrder = null;
   let isoBox = null; // lon west, east, lat south, north of the depth lines
+  let stWide = null; // how wide each state is on the map
   let worldF = null, // every country's shape, for Neighbours
     nb = null; // the neighbours in their own colours, while that section is open
   let world = null,
@@ -1157,8 +1158,14 @@ export function createInspector(app) {
       quiet = !!(shade || marks?.choro);
     const f = (w, s, fam = '"EB Garamond",Georgia,serif', st = '') => `${st}${w} ${Math.round(s * sc)}px ${fam}`,
       fade = lim => (o.print ? (kmPx < lim ? 1 : 0) : Math.max(0, Math.min(1, (lim - kmPx) / (lim * 0.25))));
+    // would a name this long lie across Indian states?
+    const acrossIndia = (n, lo, la, px) => {
+      if (!sr.ready(0)) return false;
+      const half = (n.length * px) / 2 / T.k / (wx(lo + 1) - wx(lo));
+      return [-1, -0.6, 0.6, 1].filter(q => sr.idAt(0, lo + half * q, la) > 0).length > (px > 10 ? 0 : 1);
+    };
     for (const [n, lo, la, , kind] of cfg.labels)
-      if (kind === 2 && !quiet && !(n === 'Andaman & Nicobar Islands' || n === 'Lakshadweep')) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#2b6088', null, '.18em');
+      if (kind === 2 && !quiet && !(n === 'Andaman & Nicobar Islands' || n === 'Lakshadweep') && !(kmPx > 8.5 && acrossIndia(n, lo, la, 12.5))) put(n, lo, la, f(400, kmPx > 6 ? 17 : 21, undefined, 'italic '), '#2b6088', null, '.18em');
     if (shade && !marks?.choro) {
       shadeLabels(g, T, W, H, taken, sc, f, SANS);
       mapNotes(g, T, W, H, taken, sc, f, SANS);
@@ -1194,8 +1201,14 @@ export function createInspector(app) {
         const n = D.names[k],
           big = kmPx > 3;
         if (big && TINY.includes(n) && !o.print) return;
+        const name = (kmPx > 2.5 && SHORT[n]) || n;
+        // on a small map only states about as wide as their name are named; the chosen one always is
+        if (kmPx > 8.5 && !o.print && !(sel && !sel.lay && sel.id === k + 1)) {
+          stWide ??= X.statePts.map((_, q) => (([[a], [b]]) => wx(b) - wx(a))(d3.geoBounds(feat[0].get(q + 1))));
+          if (stWide[k] * T.k * 2.3 < name.length * 6.1) return;
+        }
         put(
-          (kmPx > 2.5 && SHORT[n]) || n,
+          name,
           p[0],
           p[1],
           f(600, big ? 10.5 : 13, SANS),
@@ -1205,12 +1218,7 @@ export function createInspector(app) {
       });
     for (const [n, lo, la, , kind] of cfg.labels) if (kind === 1 && !quiet) put(n, lo, la, f(500, 14, undefined, 'italic '), '#8a8378', undefined, '.06em');
     // a neighbour's name rests where it would lie across Indian states (small screens, whole-country view)
-    const overIndia = (n, lo, la) => {
-      if (!sr.ready(0)) return false;
-      const half = (n.length * (kmPx > 6 ? 6.2 : 7.4)) / 2 / T.k / (wx(lo + 1) - wx(lo));
-      return [-1, -0.6, 0.6, 1].filter(f => sr.idAt(0, lo + half * f, la) > 0).length > 1;
-    };
-    if (world && !o.print) for (const [n, lo, la] of NEARBY) if (!overIndia(n, lo, la)) put(n, lo, la, `${nb ? 650 : 500} ${kmPx > 6 ? 10.5 : 12.5}px Inter, system-ui, sans-serif`, nb ? INK : '#7d7d86', nb ? 'rgba(255,255,255,.75)' : null, '.03em');
+    if (world && !o.print) for (const [n, lo, la] of NEARBY) if (!acrossIndia(n, lo, la, kmPx > 6 ? 6.2 : 7.4)) put(n, lo, la, `${nb ? 650 : 500} ${kmPx > 6 ? 10.5 : 12.5}px Inter, system-ui, sans-serif`, nb ? INK : '#7d7d86', nb ? 'rgba(255,255,255,.75)' : null, '.03em');
     if (L.rivers && !quiet && !o.fast) riverNames(g, T, W, H, taken, sc);
     if (dt && ((kmPx < 3 && L.districts) || (!L.districts && kmPx < 0.9 && !shade)))
       for (const d of X.districts)
@@ -2320,11 +2328,13 @@ export function createInspector(app) {
   // ---- start: fit all of India in the free part of the screen, then draw relief and contours
   const wait = ms => new Promise(r => setTimeout(r, ms));
   let homeT = null; // the last whole-country view, to know whether the map has been moved since
+  let homing = 0; // on its way there counts as being there
   function home(time = 700) {
+    homing = performance.now() + time;
     fitBounds(68, 6.5, 97.5, 37.2, 0.04, time, 'middle');
     homeT = lastFit;
   }
-  const atHome = () => homeT && !cv.__transition && Math.abs(t.k - homeT.k) < homeT.k * 0.02 && Math.hypot(t.x - homeT.x, t.y - homeT.y) < 6;
+  const atHome = () => homeT && (performance.now() < homing || (!cv.__transition && Math.abs(t.k - homeT.k) < homeT.k * 0.02 && Math.hypot(t.x - homeT.x, t.y - homeT.y) < 6));
   async function show() {
     if (open) return;
     size();

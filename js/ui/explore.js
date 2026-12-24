@@ -41,10 +41,16 @@ export function createExplore(app) {
   const TOPICS = WALL.length;
   for (const [k, name] of [['uttarakhand', 'Uttarakhand'], ['kerala', 'Kerala'], ['telangana', 'Telangana'], ['ladakh', 'Ladakh'], ['jammukashmir', 'Jammu & Kashmir'], ['uttarpradesh', 'Uttar Pradesh'], ['westbengal', 'West Bengal'], ['sevensisters', 'Seven Sisters']]) WALL.push([k === 'uttarakhand' ? 'paper' : k, name, '', 'd', () => app.model.open(k)]);
   const tile = ([k, t, n, c]) => `<button class="pst ${c}" data-go="${k}"><img data-art="${k}" alt="" width="300" height="400" draggable="false"><span><b>${t}</b>${n ? `<small>${n}</small>` : ''}</span></button>`;
-  menu.innerHTML = `<div class="wall"><button class="chban" data-charts><svg viewBox="0 0 132 56" width="132" height="56" aria-hidden="true"><g fill="#6a4fc9"><circle cx="8" cy="10" r="4"/><circle cx="20" cy="10" r="4"/><circle cx="32" cy="10" r="4"/><circle cx="8" cy="23" r="4"/><circle cx="20" cy="23" r="4"/></g><g fill="#cacad0"><circle cx="32" cy="23" r="4"/><circle cx="8" cy="36" r="4"/><circle cx="20" cy="36" r="4"/><circle cx="32" cy="36" r="4"/></g><g fill="#1f7a4d"><rect x="50" y="8" width="7" height="40" rx="1.500"/><rect x="60" y="18" width="7" height="30" rx="1.500"/><rect x="70" y="26" width="7" height="22" rx="1.500"/><rect x="80" y="34" width="7" height="14" rx="1.500"/></g><path d="M96 47c10-2 14-6 20-16 4-7 8-16 14-23v39z" fill="#c9b98a" stroke="#5a4632"/></svg><span><b>India in 12 charts</b><small>A five-minute read: people, money, homes and land</small></span><i aria-hidden="true">Read</i></button>${WALL.slice(0, TOPICS).map(tile).join('')}</div>
+  menu.innerHTML = `<div class="wall"><button class="chban" data-charts><svg viewBox="0 0 132 56" width="132" height="56" aria-hidden="true"><g fill="#6a4fc9"><circle cx="8" cy="10" r="4"/><circle cx="20" cy="10" r="4"/><circle cx="32" cy="10" r="4"/><circle cx="8" cy="23" r="4"/><circle cx="20" cy="23" r="4"/></g><g fill="#cacad0"><circle cx="32" cy="23" r="4"/><circle cx="8" cy="36" r="4"/><circle cx="20" cy="36" r="4"/><circle cx="32" cy="36" r="4"/></g><g fill="#1f7a4d"><rect x="50" y="8" width="7" height="40" rx="1.500"/><rect x="60" y="18" width="7" height="30" rx="1.500"/><rect x="70" y="26" width="7" height="22" rx="1.500"/><rect x="80" y="34" width="7" height="14" rx="1.500"/></g><path d="M96 47c10-2 14-6 20-16 4-7 8-16 14-23v39z" fill="#c9b98a" stroke="#5a4632"/></svg><span><b>India in 12 charts</b><small>A five-minute read: people, money, homes and land</small></span><i aria-hidden="true">Read</i></button><button class="hometile" id="exHome"></button>${WALL.slice(0, TOPICS).map(tile).join('')}</div>
     <h2 class="wallh">India in paper <small>3D models that build themselves</small></h2><div class="wall paper">${WALL.slice(TOPICS).map(tile).join('')}</div>
     <div class="exuts"><h2 class="msh">Go to a Union Territory</h2><div class="picks">${UT.filter(([n]) => id(n)).map(([n, s]) => `<button class="pick" data-ut="${id(n)}">${s || n}</button>`).join('')}</div></div>`;
 
+  // your state: its shape and name, or an invitation to pick one
+  const homeTile = () => {
+    const id = app.ranks.home(),
+      n = id && app.D.names[id - 1];
+    $('exHome').innerHTML = n ? `<span><b>${n.length > 24 ? 'Dadra, Daman and Diu' : n}</b><small>Your state</small></span>${app.place.shapeSVG(id, 150, 130)}` : `<span><b>Your state</b><small>Pick it to see where it ranks</small></span><svg viewBox="0 0 306 330" aria-hidden="true"><use href="#indP" fill="#d5d8dd"/></svg>`;
+  };
   // the pictures are drawn once, a few at a time, the first time the wall opens
   let drawn = false;
   async function draw() {
@@ -74,6 +80,7 @@ export function createExplore(app) {
         $(p).hidden = true;
         $(b).setAttribute('aria-expanded', 'false');
       }
+      homeTile();
       draw();
     }
   }
@@ -128,6 +135,7 @@ export function createExplore(app) {
     if (!b) return;
     set(false);
     if ('charts' in b.dataset) return app.charts.open();
+    if (b.id === 'exHome') return app.ranks.home() ? app.place.open(app.ranks.home()) : app.welcome.open();
     if (b.dataset.go) {
       if (app.vfacts.isOpen()) app.setMode('explore');
       if (!['money', 'people', 'homes', 'travel'].includes(b.dataset.go) && app.mapplus.current()) app.mapplus.set(null);
