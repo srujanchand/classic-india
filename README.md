@@ -10,12 +10,15 @@ There is no build step and no server code: it's a static site of plain HTML, CSS
 
 ## Features
 
-- **Map style**: four looks (Classic, Terrain, Paper, Simple), one measure at a time to colour the map by, and five switches for what is drawn on top. Choices are remembered.
+- **Start page:** asks where you're from and suggests three things to see that day. It shows once, never when someone opens a shared link, and stays in the menu.
+- **State pages:** one page for every state and union territory: what it's known for, where it ranks on 15 measures, where it does best and where it's furthest behind, its money, neighbours and land. Pick your own state and it's marked in every list. Save or share its card as a picture.
+- **Map style**: four looks (Classic, Terrain, Paper, Simple) and five switches for what is drawn on top. Choices are remembered.
 - **The map:** soft relief, contours, sea-depth lines, rivers, lakes, main roads, railways, built-up areas, airports, sea ports, state and district borders. Districts appear by themselves as you zoom in.
 - **India in 12 charts:** one page to scroll, about people, money, homes and land. Each chart opens with its finding, then the measure, the chart, the source and the numbers in a table. Share or save any one of them.
-- **Data maps:** 16 maps on money, people, homes and travel. Each opens with one plain sentence worked out from the figures (`js/core/headline.js`), marks the average for India, points out why the highest and lowest places stand out, and has one joined colour bar: point at a colour to pick out its places. The sea turns white and the rivers step back, so the only colour is the data. Save any of them as a picture.
+- **Data maps:** 16 maps on money, people, homes and travel. Each opens with one plain sentence worked out from the figures (`js/core/headline.js`), marks the average for India, points out why the highest and lowest places stand out, and has one joined colour bar: point at a colour to pick out its places. The sea turns white and the rivers step back, so the only colour is the data. Save any of them as a picture. Beside each map, every state is ranked, highest or lowest first.
 - **What's here:** move the pointer, or tap on a phone, to see the district, state, height, nearest town and distance to the sea.
-- **Place cards:** tap any state or district for its area, borders, neighbours, people, homes and where its rain drains.
+- **Place cards:** tap any state for six figures with its rank, or any district for its people, homes and land.
+- **Search:** finds states, districts, cities, regions, facts, data maps, 3D models and charts.
 - **Compare studio:** any two states, zones, districts, cities or drawn areas, side by side:
   - six scores on a spider chart
   - who's ahead where
@@ -71,6 +74,7 @@ The address bar remembers what you're looking at, so any view can be shared:
 | Link | Opens |
 |---|---|
 | `#state=16` | a state (by id) |
+| `#place=16` | a state's own page (by id) |
 | `#dist=123` | a district (by id) |
 | `#shade=toilet` | the map shaded by a measure |
 | `#at=78.5,17.4,6` | a view: longitude, latitude, zoom relative to all of India |
@@ -90,7 +94,7 @@ css/app.css             all styles
 js/
   main.js               loads the data, starts the map, handles links
   config.js             labels, sea names, town and peak heights
-  core/                 grid and geography helpers, height surface, lookup rasters, TopoJSON, number formats
+  core/                 grid and geography helpers, height surface, lookup rasters, TopoJSON, number formats, one line about each state (states.js)
   ui/
     inspect.js          the map: layers, labels, selection, measuring, SVG export
     mapplus.js          shading, the on-map title card, "what's here", saving the view, view links
@@ -101,7 +105,10 @@ js/
     studio.js           the Compare studio page
     citylens.js         the six scores (connections, big cities nearby, easy land, learning, homes, built up)
     matrix.js           small-multiple maps and round legend breaks
-    styles.js           the Map style panel: looks, colour by, and what to show
+    styles.js           the Map style panel: looks and what to show
+    place.js            the page for one state, and its share card
+    ranks.js            where each state ranks, and your own state
+    welcome.js          the start page
     truesize.js         True size: places dragged across a world map at their real size
     explore.js          the Explore menu and its pictures
     charts.js           India in 12 charts
