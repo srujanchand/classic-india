@@ -1,6 +1,6 @@
 # Data sources
 
-Everything in `data/` was prepared ahead of time from the sources below. The scripts in `tools/` show how (see [tools/README.md](tools/README.md)). Census figures are from 2011, the last full census, and the map says so wherever they appear.
+Everything in `data/` was prepared ahead of time from the sources below. The scripts in `tools/` show how (see [tools/README.md](tools/README.md)). Every figure shows its year on the map.
 
 ## Files
 
@@ -8,20 +8,24 @@ Everything in `data/` was prepared ahead of time from the sources below. The scr
 |---|---|---|
 | `india.json` | The 1/12° grid: heights and sea depth, flow directions for rivers and rain, distance to the sea, state ids, state names | `tools/build_data.py` |
 | `borders.topo.json` | India's outline, state borders, de facto lines (TopoJSON) | `tools/build_states.py`, then `tools/build_vectors.sh` |
-| `districts.topo.json` | 2011 district borders (TopoJSON) | `tools/build_states.py`, then `tools/build_vectors.sh` |
+| `districts.topo.json` | District borders, an older set of 640 (TopoJSON) | `tools/build_states.py`, then `tools/build_vectors.sh` |
 | `states.png`, `districts.png` | Lookup rasters: which state or district each point is in, and the distance to the nearest border | `tools/build_states.py` |
 | `extra.json` | Towns, districts (name, state, centre, area), de facto lines | `tools/build_states.py` |
-| `census2011.json` | Census 2011 by district and state: people, literacy, women per 1,000 men, and homes with electric light, toilets, cooking gas, tap water and phones | `tools/census_match.py`, then `tools/census_build.py` |
+| `people.json` | By district and state, 2019-21: women who can read, women with ten or more years of school, women per 1,000 men, and homes with electricity, an improved toilet, clean cooking fuel, improved drinking water and health cover. By state only: people in 2026, men who can read, women who have used the internet | `tools/people_build.py` |
 | `facts2.json` | Neighbour borders, land claimed but held by others, island distances, an approximate sea zone (EEZ) | `tools/build_facts2.py`, then `tools/facts2_pack.mjs` |
 | `world.topo.json` | Every country's outline except India's (India is drawn from its official outline), simplified, for True size | `tools/world_build.mjs` |
 | `uttarakhand.json` | Glaciers and rivers for the paper model (Natural Earth 1:10m). The Bhagirathi, Mandakini and upper Alaknanda are drawn through the towns on their banks | `tools/mkmodel.py` |
+| `telangana.json` | The Godavari, the Krishna and the Nagarjuna Sagar reservoir for the paper model (Natural Earth 1:10m). The Manjira and the Musi are drawn through the towns on their banks. Kerala's rivers and backwaters are simplified lines in `js/core/models.js` | `tools/mktelangana.py` |
+| `ladakh.json`, `jammukashmir.json`, `uttarpradesh.json`, `westbengal.json`, `sevensisters.json` | Rivers (and lakes and ice for Ladakh) for the paper models, from Natural Earth 1:10m. Rivers that file does not have are drawn through the places on their banks | `tools/mkmodels2.py` |
 | `infra.json` | Main roads, railways, built-up areas, lakes, airports and sea ports | `tools/ne_build.py`, then `tools/ports_build.py` and `tools/airports.py` |
 
 ## Sources
 
 - **India's outline and state borders:** Survey of India outline, via [DataMeet](https://github.com/datameet/maps).
-- **Districts:** Census 2011 district boundaries, via [DataMeet](https://github.com/datameet/maps).
-- **Census 2011:** Office of the Registrar General and Census Commissioner, India. It uses the Primary Census Abstract (people, literacy) and the Houselisting and Housing tables (homes), from the district tables shared openly on GitHub. Checks: the population total is 1,210,854,977, and home figures are within about a point of the official national figures.
+- **Districts:** the 640 district boundaries shared by [DataMeet](https://github.com/datameet/maps), drawn in 2011. Many districts have been split since.
+- **Homes, reading, school and health cover:** National Family Health Survey, NFHS-5, 2019-21 (Ministry of Health and Family Welfare; International Institute for Population Sciences). District tables from [SaiSiddhardhaKalla/NFHS](https://github.com/SaiSiddhardhaKalla/NFHS), state tables from [pratapvardhan/NFHS-5](https://github.com/pratapvardhan/NFHS-5). Checks: 2,728 district figures appear in both copies and all of them agree. The survey asks women and men aged 15 to 49, and it is a sample, so small gaps between districts mean little.
+- **Districts that have been split:** the survey covers 707 districts and this map draws 640. A split district takes the figure of the part that kept its name; Warangal is the average of its two parts. Two shapes have no figure: Saraikela-Kharsawan, and one in Ladakh.
+- **People:** projected for 1 July 2026 by the Technical Group on Population Projections, National Commission on Population (2020). India: 142.94 crore. Projections start from the last full count and are official estimates, not a new count.
 - **Heights:** Mapzen terrain tiles, through the 1/12° altitude grid packaged with [pvlib](https://github.com/pvlib/pvlib-python). Heights come in 28 m steps.
 - **Sea depth:** ETOPO (NOAA), public domain.
 - **Neighbours:** border lengths from the Ministry of Home Affairs ([Lok Sabha answer](https://eparlib.sansad.in/bitstream/123456789/604061/1/106598.pdf)); people from the World Bank (2025); areas are published totals; sea distances are approximate.
@@ -34,13 +38,12 @@ Everything in `data/` was prepared ahead of time from the sources below. The scr
 These aren't stored; the app computes them from the data above when needed:
 
 - **Six scores** in the Compare studio (`js/ui/citylens.js`): each is a rank from 0 to 100 among places of the same kind.
-- **People within reach and "where the people are":** each district's 2011 count is spread over its land. Big towns are placed where they are, and the rest of the people lean towards built-up land. These figures are estimates.
-- **Crowding:** people per km² of each district's land as measured on this map's grid.
+- **Crowding:** a state's people in 2026 per km² of its land, as measured on this map's grid. There is no figure by district, because no recent count goes that deep.
 
 ## Licences
 
 - Natural Earth and ETOPO: public domain.
-- Census of India 2011: Government of India open data. Credit the Office of the Registrar General and Census Commissioner, India.
+- National Family Health Survey and the population projections: Government of India publications. Credit the Ministry of Health and Family Welfare, the International Institute for Population Sciences, and the National Commission on Population. The state and checking tables from pratapvardhan/NFHS-5 are shared under CC BY 4.0.
 - DataMeet maps: check the licence in the [DataMeet repository](https://github.com/datameet/maps) before reusing the borders.
 - Mapzen terrain: open data from several public sources. See Mapzen's terrain tiles attribution.
 - Libraries loaded from CDNs: D3 (ISC), flubber (MIT), rough.js (MIT) and three.js (MIT), plus three-mesh-bvh and three-gpu-pathtracer (MIT). Fonts: EB Garamond and Inter (SIL Open Font License). The bundled jsPDF and svg2pdf.js are MIT (see `js/vendor/README.txt`).
